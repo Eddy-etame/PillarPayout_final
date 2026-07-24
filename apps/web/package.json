@@ -1,0 +1,26 @@
+{
+  "name": "@pillarpayout/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node server.mjs",
+    "build": "next build",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@pillarpayout/game-server": "*",
+    "@react-three/drei": "^9.114.3",
+    "@react-three/fiber": "^8.17.10",
+    "@react-three/postprocessing": "^2.16.3",
+    "@supabase/supabase-js": "2.45.4",
+    "framer-motion": "^11.11.17",
+    "howler": "^2.2.4",
+    "lenis": "^1.1.18",
+    "next": "14.2.15",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "socket.io-client": "4.8.1",
+    "three": "^0.169.0",
+    "web-push": "3.6.7"
+  }
+}

@@ -1,0 +1,178 @@
+/* ConvertCta — demo → signup conversion modal. Built on AURUM tokens. */
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s3);
+}
+
+/* The wrap is a column flexbox (align-items: stretch), so an inline pill would
+   be blown out to the full modal width. Keep the DÉMO chip hugging its text. */
+.demoChip { align-self: flex-start; }
+
+.title {
+  font-family: var(--pp-font-display);
+  font-weight: 800;
+  font-size: clamp(1.35rem, 4.5vw, 1.9rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--pp-text);
+  margin: 2px 0 0;
+}
+
+/* Win headline glows acid — the one win-only accent. */
+.win .title {
+  color: var(--pp-shock);
+  text-shadow: 0 0 26px rgba(232, 255, 102, 0.35);
+}
+.loss .title { color: var(--pp-text); }
+
+.body {
+  color: var(--pp-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ---- inline one-tap signup ---- */
+.signup {
+  margin-top: var(--pp-s2);
+  padding: var(--pp-s4);
+  border: 1px solid var(--pp-hair);
+  border-radius: var(--pp-r);
+  background:
+    radial-gradient(120% 100% at 50% -20%, rgba(255, 176, 32, 0.08), transparent 60%),
+    var(--pp-panel-2);
+  box-shadow: var(--pp-inset-top);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s3);
+}
+
+.signupHead {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.signupTitle {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--pp-text);
+}
+.signupSub {
+  font-size: 0.8rem;
+  color: var(--pp-text-dim);
+  line-height: 1.35;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s3);
+}
+
+/* The dial column has to hold flag + 4-char code + the native select chevron.
+   At 116px "+237" was clipping to "+23" on 390px phones — a signup form that
+   shows the wrong country code is a dead funnel, so the column is sized off
+   the content and only the number field flexes. */
+.phoneRow {
+  display: grid;
+  grid-template-columns: minmax(126px, max-content) minmax(0, 1fr);
+  gap: var(--pp-s2);
+}
+.dialField :global(.pp-select) {
+  padding-right: 26px;
+  text-overflow: clip;
+}
+.dialField,
+.numField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.codeInput {
+  text-align: center;
+  letter-spacing: 0.5em;
+  font-family: var(--pp-font-mono);
+  font-size: 1.3rem;
+  padding-left: 0.5em;
+}
+
+.metaRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pp-s3);
+}
+.link {
+  background: none;
+  border: 0;
+  color: var(--pp-gold);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.link:disabled { opacity: 0.5; cursor: default; }
+.link:hover:not(:disabled) { color: var(--pp-gold-hot); }
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pp-s3);
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.moreLink {
+  color: var(--pp-text-muted);
+  font-size: 0.82rem;
+  text-decoration: none;
+  border-bottom: 1px solid var(--pp-hair);
+  padding-bottom: 1px;
+}
+.moreLink:hover { color: var(--pp-text); }
+.ghostLink {
+  background: none;
+  border: 0;
+  color: var(--pp-text-dim);
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.ghostLink:hover { color: var(--pp-text-muted); }
+
+.legal {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--pp-text-dim);
+  text-align: center;
+}
+
+.alertErr,
+.alertOk {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  padding: 9px 11px;
+  border-radius: var(--pp-r-sm);
+}
+.alertErr {
+  color: #ffb9b3;
+  background: rgba(255, 59, 48, 0.1);
+  border: 1px solid rgba(255, 59, 48, 0.3);
+}
+.alertOk {
+  color: #8ff3dc;
+  background: rgba(37, 244, 192, 0.09);
+  border: 1px solid rgba(37, 244, 192, 0.28);
+}
+
+@media (max-width: 420px) {
+  .phoneRow { grid-template-columns: minmax(118px, max-content) minmax(0, 1fr); }
+  .signup { padding: var(--pp-s3); }
+}

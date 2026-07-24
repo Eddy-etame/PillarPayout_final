@@ -1,0 +1,33 @@
+/* PillarPayout — Brand tokens ("AURUM" direction)
+   Single source of truth for color + type. The logo and the site share these.
+   Grounded in the premier reference set (Exo Ape, Lusion, Zentry, Active Theory):
+   sophisticated off-black base, off-white text, ONE high-voltage accent, mono for credibility. */
+:root {
+  /* Base — sophisticated blue-graphite, never flat black */
+  --pp-void:      #08090D;
+  --pp-bg:        #0E1017;
+  --pp-panel:     #151824;
+  --pp-panel-2:   #1C2030;
+  --pp-line:      #262B3D;
+
+  /* Text — off-white, never pure white */
+  --pp-text:      #E8EAF2;
+  --pp-text-muted:#9BA0B3;
+  --pp-text-dim:  #626983;
+
+  /* Brand accent — MOLTEN GOLD (light/energy = the multiplier climbing = payout). The logo color. */
+  --pp-gold-hot:  #FFD25A;
+  --pp-gold:      #FFB020;
+  --pp-gold-deep: #FF7A18;
+  --pp-gold-grad: linear-gradient(180deg, #FFD25A 0%, #FFB020 52%, #FF7A18 100%);
+  --pp-gold-glow: 0 0 40px rgba(255,176,32,0.45);
+
+  /* Semantic game states (functional, used sparingly — NOT brand colors) */
+  --pp-win:       #25F4C0; /* cashout / win */
+  --pp-crash:     #FF3B30; /* the crash instant */
+
+  /* Type */
+  --pp-font-display: 'Clash Display', 'Anton', system-ui, sans-serif; /* impact headlines */
+  --pp-font-mono:    'Geist Mono', 'IBM Plex Mono', 'Space Mono', monospace; /* multiplier, seeds, numbers */
+  --pp-font-ui:      'Geist', 'Inter', system-ui, -apple-system, sans-serif; /* body / UI */
+}

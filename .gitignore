@@ -1,0 +1,85 @@
+# ============================================================================
+# PillarPayout - .gitignore  (UTF-8 / ASCII)
+# The previous file was UTF-16 (a NUL after every char), which git parses as raw
+# bytes -> ~every rule silently failed and git scanned node_modules and hung.
+# This is written as plain ASCII. Do NOT re-save as UTF-16.
+# ============================================================================
+
+# --- SECRETS & ENVIRONMENT - never commit -----------------------------------
+.env
+.env.*
+!.env*.example
+**/.env
+**/.env.local
+**/.env.*.local
+
+# --- SENSITIVE BUSINESS / PLANNING DOCS - keep OFF GitHub -------------------
+BUSINESS_PLAN.md
+BUILD_PLAN_NEW_ARCHITECTURE.md
+DEPLOY.md
+SECURITY.md
+PROJECTIONS*.md
+*STRATEGY*.md
+/brand/BRAND.md
+Step1_Planification_Conception/
+Step2_Backend_Development/
+Step3_Frontend_Development/
+step2_backend_development/
+step3_frontend_development/
+_archive_legacy/
+
+# --- ASSISTANT / LOCAL-ONLY - never leaves the machine ---------------------
+.claude/
+.pp-research/
+memory/
+
+# --- NODE -------------------------------------------------------------------
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-*.log*
+lerna-debug.log*
+.npm
+.eslintcache
+*.tgz
+
+# --- NEXT.JS / BUILD OUTPUT (public/ intentionally NOT ignored) -------------
+.next/
+**/.next/
+out/
+dist/
+build/
+
+# --- PYTHON / VENV ----------------------------------------------------------
+.venv/
+**/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# --- LEGACY CREWAI / ANALYSIS JUNK -----------------------------------------
+crewai/
+crewai_*.txt
+crewai_*.log
+crewai_*.py
+comprehensive_analysis_output.log
+test_litellm.py
+.cache_ggshield
+
+# --- LOGS / RUNTIME / DATA / OS / EDITOR -----------------------------------
+*.log
+logs/
+*.pid
+*.seed
+coverage/
+.nyc_output
+*.db
+*.sqlite*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+tmp/
+temp/
+.cache

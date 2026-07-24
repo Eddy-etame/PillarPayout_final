@@ -1,0 +1,94 @@
+{
+  "id": "/?source=pwa",
+  "name": "PillarPayout — Vérifiez. Jouez. Encaissez.",
+  "short_name": "PillarPayout",
+  "description": "Le jeu de crash équitable et vérifiable. Le pilier monte, le multiplicateur grimpe : encaissez avant la chute. Chaque tour est vérifiable, dépôts et retraits en Mobile Money (MTN MoMo, Orange Money).",
+  "lang": "fr-CM",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "portrait-primary",
+  "background_color": "#08090D",
+  "theme_color": "#08090D",
+  "categories": ["games", "entertainment", "finance"],
+  "prefer_related_applications": false,
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-384.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/narrow-play.jpg",
+      "sizes": "390x844",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "La table en direct : le pilier monte, le multiplicateur grimpe."
+    },
+    {
+      "src": "/screenshots/narrow-home.jpg",
+      "sizes": "390x844",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Misez, regardez le pilier monter, encaissez avant la chute."
+    },
+    {
+      "src": "/screenshots/narrow-fairness.jpg",
+      "sizes": "390x844",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Équité prouvable : recalculez chaque tour vous-même."
+    },
+    {
+      "src": "/screenshots/wide-home.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "PillarPayout — le jeu de crash vérifiable."
+    },
+    {
+      "src": "/screenshots/wide-play.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "La table en direct sur grand écran."
+    },
+    {
+      "src": "/screenshots/wide-tournaments.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Tournois hebdomadaires et classement général."
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Jouer maintenant",
+      "short_name": "Jouer",
+      "description": "Rejoindre la table en direct et placer une mise.",
+      "url": "/play?source=pwa-shortcut",
+      "icons": [{ "src": "/icons/shortcut-play.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Recharger mon solde",
+      "short_name": "Recharge",
+      "description": "Déposer ou retirer via MTN MoMo et Orange Money.",
+      "url": "/wallet?source=pwa-shortcut",
+      "icons": [{ "src": "/icons/shortcut-wallet.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Vérifier un tour",
+      "short_name": "Équité",
+      "description": "Recalculer le point de crash d'un tour.",
+      "url": "/fairness?source=pwa-shortcut",
+      "icons": [{ "src": "/icons/shortcut-fairness.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

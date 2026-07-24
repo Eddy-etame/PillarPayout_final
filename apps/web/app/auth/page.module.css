@@ -1,0 +1,336 @@
+/* Auth — MONUMENT. Editorial asymmetric split: a monumental left column
+   (title + the ascent) and a left-aligned access column separated by a hairline
+   rail. NO centered casino card. All colors/tokens come from globals.css. */
+
+.screen {
+  min-height: calc(100dvh - var(--pp-header-h));
+  display: flex;
+  align-items: stretch;
+  padding: clamp(28px, 5vw, 80px) var(--pp-s4);
+}
+
+.split {
+  width: 100%;
+  max-width: 1140px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1.06fr 0.94fr;
+  align-items: center;
+  gap: clamp(36px, 6vw, 104px);
+}
+
+/* ============================ MONUMENT (left) ============================ */
+.monument {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(30px, 4vw, 52px);
+  position: relative;
+}
+.eyebrowRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mark {
+  height: 26px;
+  width: auto;
+  filter: drop-shadow(0 0 18px rgba(255, 176, 32, 0.35));
+}
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.title {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(40px, 6.6vw, 78px);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  color: var(--pp-text);
+  max-width: 11ch;
+}
+.title .up {
+  display: block;
+  color: var(--pp-text-dim);
+  font-size: 0.44em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  margin-bottom: 0.28em;
+}
+.lede {
+  color: var(--pp-text-muted);
+  font-size: clamp(15px, 1.4vw, 17px);
+  line-height: 1.55;
+  max-width: 42ch;
+}
+.lede b {
+  color: var(--pp-text);
+  font-weight: 600;
+}
+
+/* The ascent — editorial numbered pillars, hairline-separated */
+.pillars {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  max-width: 44ch;
+}
+.pillar {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  padding: 17px 2px;
+  border-top: 1px solid var(--pp-hair-soft);
+  color: var(--pp-text-muted);
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.pillar:last-child {
+  border-bottom: 1px solid var(--pp-hair-soft);
+}
+.pIdx {
+  font-family: var(--pp-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--pp-gold);
+  flex: 0 0 auto;
+}
+.pillar b {
+  color: var(--pp-text);
+  font-weight: 600;
+}
+
+/* ============================= ACCESS (right) =========================== */
+.access {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s5);
+  width: 100%;
+  max-width: 424px;
+  padding-left: clamp(0px, 3.4vw, 48px);
+}
+/* The rail — a hairline lit from above (gold = light/structure), the ascent. */
+.access::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -6px;
+  bottom: -6px;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 176, 32, 0.4),
+    var(--pp-hair) 20%,
+    var(--pp-hair-soft) 70%,
+    transparent
+  );
+}
+.accessTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pp-s3);
+}
+.accessKicker {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+}
+
+/* --- Form --- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s4);
+}
+
+/* Phone: dial-code select + national number */
+.phoneRow {
+  display: grid;
+  grid-template-columns: 122px 1fr;
+  gap: var(--pp-s2);
+}
+.phoneRow :global(.pp-field) {
+  gap: 6px;
+}
+
+/* Password reveal */
+.pwWrap {
+  position: relative;
+}
+.pwWrap :global(.pp-input) {
+  padding-right: 46px;
+}
+.pwToggle {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--pp-text-dim);
+  cursor: pointer;
+  border-radius: var(--pp-r-xs);
+  transition: color var(--pp-fast) ease;
+}
+.pwToggle:hover {
+  color: var(--pp-gold-hot);
+}
+
+/* OTP code field */
+.otpInput {
+  text-align: center;
+  font-size: 24px !important;
+  letter-spacing: 0.5em;
+  padding-left: 0.5em !important;
+  height: 58px !important;
+}
+.otpSentTo {
+  font-size: 13px;
+  color: var(--pp-text-muted);
+  line-height: 1.5;
+}
+.otpSentTo b {
+  color: var(--pp-text);
+  font-family: var(--pp-font-mono);
+}
+
+/* Inline alert (error / success) */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pp-s2);
+  padding: 12px 14px;
+  border-radius: var(--pp-r-sm);
+  font-size: 13.5px;
+  line-height: 1.4;
+  border: 1px solid var(--pp-line);
+}
+.alertError {
+  color: #ffb4af;
+  border-color: rgba(255, 59, 48, 0.42);
+  background: rgba(255, 59, 48, 0.08);
+}
+.alertOk {
+  color: #7ff7de;
+  border-color: rgba(37, 244, 192, 0.42);
+  background: rgba(37, 244, 192, 0.08);
+}
+.alertIcon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+/* Row of secondary text links under the button */
+.metaRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s2);
+  align-items: flex-start;
+}
+.hint {
+  font-size: 12px;
+  color: var(--pp-text-dim);
+  line-height: 1.5;
+}
+.link {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--pp-gold);
+  transition: color var(--pp-fast) ease;
+}
+.link:hover {
+  color: var(--pp-gold-hot);
+}
+
+/* Mode toggle footer + legal */
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s4);
+  padding-top: var(--pp-s2);
+  border-top: 1px solid var(--pp-hair-soft);
+}
+.footText {
+  font-size: 14px;
+  color: var(--pp-text-muted);
+}
+.legal {
+  font-size: 11px;
+  color: var(--pp-text-dim);
+  max-width: 42ch;
+  line-height: 1.55;
+}
+.legal a {
+  color: var(--pp-text-muted);
+}
+.homeLink {
+  color: var(--pp-text-dim);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  transition: color var(--pp-fast) ease;
+}
+.homeLink:hover {
+  color: var(--pp-text-muted);
+}
+
+/* ============================== RESPONSIVE ============================== */
+@media (max-width: 880px) {
+  .screen {
+    align-items: flex-start;
+  }
+  .split {
+    grid-template-columns: 1fr;
+    gap: clamp(28px, 7vw, 44px);
+    align-items: stretch;
+    max-width: 460px;
+  }
+  .monument {
+    gap: 26px;
+  }
+  .title {
+    font-size: clamp(38px, 12vw, 56px);
+    max-width: 14ch;
+  }
+  /* Trim the monument on small screens — keep it a headline, not a wall */
+  .pillars {
+    display: none;
+  }
+  .access {
+    max-width: none;
+    padding-left: 0;
+    padding-top: var(--pp-s5);
+    border-top: 1px solid var(--pp-hair-soft);
+  }
+  .access::before {
+    display: none;
+  }
+  /* "Créer un compte" (17px tall) and "← Retour à l'accueil" (18px) were the
+     two ways off this screen and neither was a thumb target */
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .homeLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .foot { gap: var(--pp-s2); }
+}

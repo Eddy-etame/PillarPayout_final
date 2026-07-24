@@ -1,0 +1,25 @@
+{
+  "name": "@pillarpayout/game-server",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Authoritative real-time crash loop (Socket.IO). Deploys to Render.",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./attach": "./src/attach.js"
+  },
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@pillarpayout/engine": "*",
+    "@supabase/supabase-js": "2.45.4",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

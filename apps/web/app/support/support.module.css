@@ -1,0 +1,313 @@
+/* Support — MONUMENT. Editorial help centre: asymmetric left-aligned hero, a
+   numbered hairline FAQ index (no casino cards), an editorial category rail, and
+   an unboxed contact column. Reuses AURUM tokens + the shared .pp-* layer; only
+   the accordion / nav / field chrome the shared layer doesn't cover lives here. */
+
+.wrap {
+  padding-block: clamp(var(--pp-s6), 7vw, var(--pp-s8));
+}
+
+/* --- Hero: asymmetric, left-aligned, monumental ------------------------- */
+.hero {
+  max-width: 940px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pp-s4);
+  padding-bottom: clamp(var(--pp-s5), 5vw, var(--pp-s7));
+  border-bottom: 1px solid var(--pp-hair-soft);
+}
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pp-s3);
+}
+.kicker::before {
+  content: '';
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--pp-gold-grad-h);
+  box-shadow: 0 0 12px rgba(255, 176, 32, 0.45);
+}
+.title {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(34px, 6.6vw, 66px);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  color: var(--pp-text);
+  max-width: 16ch;
+  text-wrap: balance;
+}
+.sub {
+  color: var(--pp-text-muted);
+  font-size: clamp(15px, 2.2vw, 18px);
+  line-height: 1.62;
+  max-width: 52ch;
+}
+.trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pp-s2);
+  margin-top: var(--pp-s2);
+}
+
+/* --- Layout ------------------------------------------------------------- */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(var(--pp-s6), 6vw, var(--pp-s7));
+  margin-top: clamp(var(--pp-s6), 6vw, var(--pp-s7));
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .grid { grid-template-columns: 1.65fr 1fr; gap: clamp(var(--pp-s6), 5vw, var(--pp-s8)); }
+  .contactCol {
+    position: sticky;
+    top: calc(var(--pp-header-h) + var(--pp-s4));
+    padding-left: clamp(var(--pp-s5), 3vw, var(--pp-s7));
+    border-left: 1px solid var(--pp-hair-soft);
+  }
+}
+
+/* section eyebrow / titles */
+.colHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pp-s3);
+}
+.colTitle {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(22px, 3.4vw, 30px);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--pp-text);
+}
+.colKicker {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+  margin-bottom: var(--pp-s3);
+}
+
+/* --- Category nav: editorial underline, not pills ----------------------- */
+.catNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(var(--pp-s4), 3vw, var(--pp-s6));
+  margin-top: var(--pp-s5);
+  border-bottom: 1px solid var(--pp-hair-soft);
+}
+.catBtn {
+  position: relative;
+  background: none;
+  border: none;
+  padding: 0 0 13px;
+  margin-bottom: -1px;
+  font-family: var(--pp-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+  cursor: pointer;
+  transition: color var(--pp-fast) ease;
+}
+.catBtn:hover { color: var(--pp-text-muted); }
+.catActive { color: var(--pp-text); }
+.catActive::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--pp-gold-grad-h);
+  box-shadow: 0 0 12px rgba(255, 176, 32, 0.45);
+}
+.catBtn:focus-visible {
+  outline: 2px solid var(--pp-gold);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+/* --- FAQ: numbered hairline index (no cards) ---------------------------- */
+.faqList {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--pp-s2);
+}
+.item { border-top: 1px solid var(--pp-hair-soft); }
+.item:last-child { border-bottom: 1px solid var(--pp-hair-soft); }
+
+.q {
+  list-style: none;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  align-items: baseline;
+  gap: var(--pp-s4);
+  padding: clamp(var(--pp-s4), 2.4vw, var(--pp-s5)) 0;
+  user-select: none;
+}
+.q::-webkit-details-marker { display: none; }
+.qIndex {
+  font-family: var(--pp-font-mono);
+  font-size: 13px;
+  color: var(--pp-text-dim);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--pp-fast) ease;
+}
+.qText {
+  font-family: var(--pp-font-display);
+  font-weight: 600;
+  font-size: clamp(16px, 2.1vw, 20px);
+  letter-spacing: -0.01em;
+  line-height: 1.28;
+  color: var(--pp-text);
+}
+.chev {
+  align-self: center;
+  color: var(--pp-text-dim);
+  transition: transform var(--pp-med) var(--pp-ease), color var(--pp-fast) ease;
+}
+.item[open] .chev { transform: rotate(180deg); color: var(--pp-gold); }
+.item[open] .qIndex { color: var(--pp-gold); }
+.q:hover .chev { color: var(--pp-gold-hot); }
+.q:hover .qIndex { color: var(--pp-text-muted); }
+.q:focus-visible {
+  outline: 2px solid var(--pp-gold);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.a {
+  padding: 0 var(--pp-s4) clamp(var(--pp-s4), 2.4vw, var(--pp-s5)) calc(2ch + var(--pp-s4));
+  color: var(--pp-text-muted);
+  font-size: 15px;
+  line-height: 1.72;
+  max-width: 62ch;
+}
+.a strong { color: var(--pp-text); font-weight: 600; }
+.a code {
+  font-family: var(--pp-font-mono);
+  font-size: 13px;
+  color: var(--pp-gold-hot);
+  background: rgba(255, 176, 32, 0.07);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+/* editorial "still need help" nudge — anchors the space under a short FAQ list */
+.helpMore {
+  margin-top: clamp(var(--pp-s6), 5vw, var(--pp-s7));
+  padding-left: var(--pp-s5);
+  border-left: 2px solid var(--pp-line);
+  max-width: 46ch;
+}
+.helpMoreKicker {
+  display: block;
+  font-family: var(--pp-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pp-gold);
+}
+.helpMoreText {
+  margin-top: var(--pp-s3);
+  color: var(--pp-text-muted);
+  font-size: clamp(15px, 2vw, 17px);
+  line-height: 1.6;
+}
+
+/* --- Contact column: unboxed editorial rail ----------------------------- */
+.form { display: flex; flex-direction: column; gap: var(--pp-s4); margin-top: var(--pp-s5); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pp-text-muted);
+}
+.textarea {
+  width: 100%;
+  min-height: 132px;
+  padding: 12px 14px;
+  background: var(--pp-panel-2);
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-r-sm);
+  color: var(--pp-text);
+  font-family: var(--pp-font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  transition: border-color var(--pp-fast) ease, box-shadow var(--pp-fast) ease;
+}
+.textarea::placeholder { color: var(--pp-text-dim); }
+.textarea:focus {
+  border-color: var(--pp-gold);
+  box-shadow: 0 0 0 3px rgba(255, 176, 32, 0.14);
+}
+
+.note {
+  font-size: 12.5px;
+  color: var(--pp-text-dim);
+  line-height: 1.6;
+}
+
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pp-s2);
+  padding: 11px 14px;
+  border-radius: var(--pp-r-sm);
+  font-size: 13.5px;
+  line-height: 1.45;
+  border: 1px solid var(--pp-line);
+}
+.statusOk {
+  color: var(--pp-win);
+  border-color: rgba(37, 244, 192, 0.42);
+  background: rgba(37, 244, 192, 0.07);
+}
+.statusErr {
+  color: var(--pp-crash);
+  border-color: rgba(255, 59, 48, 0.42);
+  background: rgba(255, 59, 48, 0.07);
+}
+
+/* editorial spec list (replaces boxed stat tiles) */
+.spec {
+  margin-top: clamp(var(--pp-s5), 4vw, var(--pp-s6));
+  display: flex;
+  flex-direction: column;
+}
+.specRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pp-s4);
+  padding: var(--pp-s3) 0;
+  border-top: 1px solid var(--pp-hair-soft);
+}
+.specRow:last-child { border-bottom: 1px solid var(--pp-hair-soft); }
+.specKey {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+}
+.specVal {
+  font-family: var(--pp-font-mono);
+  font-weight: 600;
+  font-size: clamp(17px, 2.4vw, 21px);
+  letter-spacing: -0.01em;
+  color: var(--pp-text);
+}
+.specValMint { color: var(--pp-win); }

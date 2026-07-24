@@ -1,0 +1,43 @@
+# PillarPayout — ONE Render web service serving both the Next.js app AND the
+# real-time Socket.IO game on a single URL.
+services:
+  - type: web
+    name: pillarpayout
+    runtime: node
+    plan: starter
+    rootDir: .
+    buildCommand: npm install --no-audit --no-fund && npm run build -w apps/web
+    startCommand: node apps/web/server.mjs
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Same-origin socket (empty = connect to the page's own host)
+      - key: NEXT_PUBLIC_GAME_URL
+        value: ""
+      # House edge dial
+      - key: HOUSE_EDGE
+        value: "0.10"
+      # --- Secrets: set these in the Render dashboard (do not commit) ---
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      # Canonical origin (drives SEO/OG/sitemap/hreflang) — set to the live URL
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      # Anti-abuse fingerprint pepper — generate a fresh 32-byte hex, DO NOT reuse
+      # the local dev value:  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      - key: FRAUD_HASH_SECRET
+        sync: false
+      # Push (VAPID) — set after generating keys
+      - key: NEXT_PUBLIC_VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      # Payments (MoMo / Orange) — leave blank for mock mode
+      - key: PAYMENTS_MODE
+        value: mock

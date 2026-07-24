@@ -1,0 +1,14 @@
+{
+  "name": "@pillarpayout/engine",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Provably-fair crash-point engine. Single source of truth shared by the game server (to generate) and the web verifier (to verify).",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "license": "UNLICENSED"
+}
