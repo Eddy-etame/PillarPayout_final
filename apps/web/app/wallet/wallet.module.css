@@ -492,6 +492,98 @@
 .gate .title { font-size: clamp(44px, 8vw, 92px); }
 .gate .sub { max-width: 46ch; font-size: 17px; }
 
+/* ---- signed-out: the deposit pitch ---------------------------------------
+   Two columns so the right-hand ~60% is no longer dead black: the pitch on the
+   left, the facts a payer wants on the right. Collapses to one column on a
+   phone, where the facts follow the CTA rather than pushing it below the fold. */
+.gateGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(28px, 6vw, 88px);
+  align-items: center;
+}
+.gateCtas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pp-s3);
+}
+.gateNote {
+  font-size: 13px;
+  color: var(--pp-text-dim);
+  max-width: 42ch;
+}
+
+.gateAside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s4);
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid var(--pp-hair);
+  border-radius: var(--pp-r-lg);
+  background: linear-gradient(180deg, rgba(236, 231, 221, 0.03), transparent);
+}
+.gateRailsLabel {
+  display: block;
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+  margin-bottom: 10px;
+}
+.gateRailRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Wordmarks, not fake operator logos — we do not ship a brand asset we have no
+   licence to use, and a text chip reads honestly as "these are the rails". */
+.gateRailRow b {
+  font-family: var(--pp-font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--pp-text);
+  padding: 9px 13px;
+  border: 1px solid var(--pp-hair);
+  border-radius: var(--pp-r-pill);
+  white-space: nowrap;
+}
+.gateFacts {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+}
+.gateFacts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pp-s3);
+  padding: 13px 0;
+  border-top: 1px solid var(--pp-hair-soft);
+}
+.gateFacts dt {
+  font-family: var(--pp-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+}
+.gateFacts dd {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--pp-text);
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .gateGrid {
+    grid-template-columns: 1fr;
+    gap: var(--pp-s5);
+  }
+  .gate { padding-block: clamp(36px, 9vw, 72px) var(--pp-s4); }
+}
+
 @media (max-width: 480px) {
   .providers { grid-template-columns: 1fr; }
 }

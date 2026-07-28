@@ -24,3 +24,22 @@ export function getSocket() {
   socket = url ? io(url, opts) : io(opts);
   return socket;
 }
+
+// Provably-fair client seed: the player's own entropy. Generated once with the
+// CSPRNG and persisted per browser, then sent with every bet. Because it reaches
+// the server only AFTER the round's serverSeedHash is committed, the server
+// cannot grind a favourable outcome. The same value can be pasted into /fairness
+// to independently recompute any round the player took part in.
+export function getClientSeed() {
+  if (typeof window === 'undefined') return null;
+  let seed = localStorage.getItem('pp_seed');
+  if (!seed || seed.length < 16) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    seed = Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    localStorage.setItem('pp_seed', seed);
+  }
+  return seed;
+}

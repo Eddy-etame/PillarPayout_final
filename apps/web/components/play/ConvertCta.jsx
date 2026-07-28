@@ -15,6 +15,7 @@ import { getSupabase } from '@/lib/supabase/client';
 import { reportSignal } from '@/lib/fingerprint';
 import { track } from '@/lib/analytics';
 import { demoCopy, dialFor, authErrMsg } from '@/lib/demo';
+import { isAdultDob, AGE_STORAGE } from '@/lib/validation';
 import { Modal, Button, Badge, useToast } from '@/components/ui';
 import styles from './convert.module.css';
 
@@ -82,9 +83,18 @@ export default function ConvertCta({ open, variant = 'win', amount = '', loc, on
     }
     setLoading(true);
     track('demo_cta_otp_send', { variant, country: loc?.country });
+    // Carry the DOB captured by the 18+ interstitial (AgeGate) into the signup
+    // metadata → the DB trigger (migration 0006) re-enforces >= 18 server-side.
+    // This funnel is only reachable after that gate cleared, so a valid adult DOB
+    // is expected here; guard anyway (fail-closed) rather than send a bare signup.
+    let ageMeta = {};
+    try {
+      const savedDob = localStorage.getItem(AGE_STORAGE.dob);
+      if (isAdultDob(savedDob)) ageMeta = { date_of_birth: savedDob };
+    } catch {}
     const { error: err } = await sb.auth.signInWithOtp({
       phone: e164,
-      options: { shouldCreateUser: true },
+      options: { shouldCreateUser: true, data: ageMeta },
     });
     setLoading(false);
     if (err) {

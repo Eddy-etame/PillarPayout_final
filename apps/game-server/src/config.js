@@ -12,9 +12,43 @@ const num = (v, d) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? 
 // multiplier ceiling. Computed first so MAX_WIN_MULT can default to it.
 const maxMultiplier = num(process.env.MAX_MULTIPLIER, 10000);
 
+const list = (v) =>
+  String(v ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 export const config = {
   port: num(process.env.PORT, 4000),
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
+
+  // CORS allowlist (audit #29/#30) — env-driven, comma-separated origins. In
+  // production set CORS_ORIGIN to the real web origin(s); the Socket.IO handshake
+  // is then pinned to this list instead of reflecting whatever Origin arrives.
+  // Empty (local dev) or an explicit '*' falls back to allow-all so the game
+  // still runs on one process without a configured domain.
+  corsAllowlist: list(process.env.CORS_ORIGIN),
+
+  // Socket.IO per-socket, per-event rate limits (audit #15) — token buckets of
+  // `points` actions per `duration` seconds, keyed per user. Tight on the money
+  // and chat events, looser on reads. All env-tunable so ops can throttle live.
+  rateLimits: {
+    bet: { points: num(process.env.RL_BET_POINTS, 10), duration: num(process.env.RL_BET_DURATION, 10) },
+    cashout: { points: num(process.env.RL_CASHOUT_POINTS, 15), duration: num(process.env.RL_CASHOUT_DURATION, 10) },
+    balance: { points: num(process.env.RL_BALANCE_POINTS, 5), duration: num(process.env.RL_BALANCE_DURATION, 5) },
+    chat: { points: num(process.env.RL_CHAT_POINTS, 5), duration: num(process.env.RL_CHAT_DURATION, 10) },
+    // Per-IP connection throttle at the handshake.
+    connection: { points: num(process.env.RL_CONN_POINTS, 30), duration: num(process.env.RL_CONN_DURATION, 60) },
+  },
+
+  // Brief authoritative-balance cache (ms). A `balance` flood collapses to at
+  // most one Supabase RPC per user per window instead of one RPC per emit —
+  // this is the DB-amplification-DoS guard (audit #15).
+  balanceCacheMs: num(process.env.BALANCE_CACHE_MS, 1000),
+
+  // Socket payload bounds.
+  clientSeedMaxLen: num(process.env.CLIENT_SEED_MAX_LEN, 128),
+  chatMaxLen: num(process.env.CHAT_MAX_LEN, 200),
 
   // Supabase (authoritative money + audit trail). When both are set the server
   // uses the SupabaseWallet and requires a valid JWT on connect; otherwise it
@@ -24,6 +58,16 @@ export const config = {
 
   houseEdge: num(process.env.HOUSE_EDGE, 0.10),
   maxMultiplier,
+
+  // Provable-fairness enforcement: require a genuine per-player client seed on
+  // every bet on the real-money book (production, or when the authoritative
+  // Supabase wallet is switched on). This is what makes commit-reveal actually
+  // grind-proof — see roundEngine `_lockClientSeed`. Off locally so the demo
+  // wallet + guest identities still work without a client seed.
+  requireClientSeed:
+    process.env.REQUIRE_CLIENT_SEED === '1' ||
+    process.env.NODE_ENV === 'production' ||
+    process.env.GAME_SUPABASE === '1',
 
   // --- Liquidity / exposure protection (DISCLOSED caps) --------------------
   // These are transparent, published limits — not per-player manipulation —
@@ -51,3 +95,14 @@ export const config = {
 
   demoStartBalance: num(process.env.DEMO_START_BALANCE, 5000),
 };
+
+// CORS gate for the Socket.IO handshake. Returns true only when the request
+// origin is permitted. Non-browser clients (native app, curl, health checks)
+// send no Origin header and are allowed — CORS only protects browsers. An empty
+// allowlist or an explicit '*' entry is the local-dev allow-all fallback.
+export function isOriginAllowed(origin) {
+  const allow = config.corsAllowlist;
+  if (allow.length === 0 || allow.includes('*')) return true;
+  if (!origin) return true;
+  return allow.includes(origin);
+}

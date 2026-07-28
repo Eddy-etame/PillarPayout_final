@@ -784,6 +784,33 @@
   z-index: 2;
 }
 
+/* ACT-BOUNDARY BLEED.
+   `.ascVignette` (z-index 1) has top/bottom cuffs, but `.acts` sits ABOVE it at
+   z-index 2 — so the cuffs darken the monument and never the act TEXT. At a
+   transition you therefore read the tail of one act and the head of the next at
+   the same time, which is the ghosting the flight's own author flagged and could
+   only partly hide with heavier cuffs.
+   Fixed at the source instead: each act's copy owns its focus, fading in as it
+   enters the viewport and out as it leaves, so only ONE act is ever legible.
+   Scroll-driven, not time-driven — it is the flight, not an animation.
+   `view()` is Chrome 115+; where it is unsupported the rule simply never
+   applies and behaviour is exactly what it is today (no regression). The hero is
+   excluded: it must be fully lit at scroll 0 and has its own entrance. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .act:not(.actHero) .actInner {
+      animation: actFocus linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@keyframes actFocus {
+  0% { opacity: 0; }
+  26% { opacity: 1; }
+  74% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* each act is one altitude the camera passes through */
 .act {
   position: relative;
@@ -1409,6 +1436,47 @@
 .actSummit {
   align-items: center;
 }
+
+/* THE DETONATION.
+   The shared `.actInner::before` puts a radial darkening directly behind each
+   act's copy so text stays legible over the monument. At every altitude that is
+   right — except this one. Here the copy sits dead-centre and the thing behind
+   it is the CROWN: the payoff the entire climb has been building toward. The
+   scrim was dimming the exact pixels that are supposed to blaze, which is why
+   the summit landed as "we arrived" instead of "look at it".
+   So at the summit we invert it: kill the centre darkening, and light the apex. */
+.actSummit .actInner::before {
+  /* transparent through the middle (crown blazes), weight only at the extreme
+     edges so the frame still reads and the type keeps its footing */
+  background: radial-gradient(
+    82% 78% at 50% 52%,
+    transparent 0%,
+    transparent 46%,
+    rgba(8, 9, 13, 0.34) 74%,
+    rgba(8, 9, 13, 0.72) 100%
+  );
+}
+/* the flare itself — molten gold blooming out of the crown, behind the copy */
+.actSummit .actInner::after {
+  content: '';
+  position: absolute;
+  inset: -46% -30%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 34% at 50% 46%, rgba(255, 214, 130, 0.30), transparent 70%),
+    radial-gradient(60% 52% at 50% 48%, rgba(255, 176, 32, 0.20), transparent 74%);
+  /* --asc is the camera's own scroll progress (0..1), written once per frame by
+     the rAF engine. The flare therefore IGNITES as you actually reach the top —
+     it is the flight, not a decoration on a timer. */
+  opacity: clamp(0, calc((var(--asc, 0) - 0.72) * 4.2), 1);
+  filter: blur(6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* no scroll-linked ignition — show it lit, but calmer */
+  .actSummit .actInner::after { opacity: 0.55; }
+}
+
 .summitInner {
   max-width: 760px;
   align-items: center;
@@ -1425,6 +1493,19 @@
   text-wrap: balance;
   text-shadow: 0 2px 40px rgba(8, 9, 13, 0.92), 0 1px 3px rgba(8, 9, 13, 0.7);
 }
+/* "Maintenant, jouez." is the payoff line of the entire climb — and it was the
+   LEAST readable thing on the page: the shared gold gradient fill renders as a
+   muddy olive over a dark, busy monument, so the sentence the whole scroll has
+   been building to disappeared into the background. Same defect (and same fix)
+   as the hero's gold line: a solid bright gold that reads as LIGHT, with a warm
+   halo to lift it off whatever the tower is doing behind it. */
+.summitTitle :global(.pp-gold-text) {
+  background: none !important;
+  -webkit-text-fill-color: #ffcb52;
+  color: #ffcb52 !important;
+  text-shadow: 0 0 38px rgba(255, 176, 32, 0.55), 0 2px 12px rgba(8, 9, 13, 0.9);
+}
+
 .summitCta {
   letter-spacing: 0.2em;
   margin-top: clamp(6px, 1.4vh, 14px);

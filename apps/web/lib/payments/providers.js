@@ -107,6 +107,17 @@ function modeFor(hasKeys, env) {
   return /prod|live|mtncameroon/.test(String(env)) ? 'live' : 'sandbox';
 }
 
+/**
+ * Mock mode mints fake settlements (auto-accepts deposits/payouts), so it must
+ * NEVER run in a real deploy — a keyless production instance would credit fake
+ * money into real balances. Allowed only in a non-production env, or behind an
+ * explicit break-glass flag (PAYMENTS_ALLOW_MOCK=1) for a deliberate demo.
+ */
+export function isMockAllowed() {
+  if (process.env.NODE_ENV !== 'production') return true;
+  return process.env.PAYMENTS_ALLOW_MOCK === '1';
+}
+
 /* -------------------------------------------------------------- mock engine */
 // Deterministic-ish simulated operator. Auto-accepts so demos settle end-to-end.
 // Set PAYMENTS_MOCK_ASYNC=1 to instead return 'pending' (forces the callback
@@ -238,13 +249,27 @@ async function orangeWebPayment(cfg, { amount, reference, note }) {
 // Shared-secret verification for the generic/mock webhook. Real operators use
 // their own scheme (MTN: re-GET the transaction status; Orange: signed notif) —
 // wire that per-operator once credentials exist. Set PAYMENTS_CALLBACK_SECRET
-// to require `x-callback-secret` on every callback; unset accepts (demo only).
+// to require `x-callback-secret` on every callback.
+//
+// FAIL CLOSED IN PRODUCTION: with no secret configured, an unauthenticated
+// callback could forge `success` (free deposit) or `failed` (withdrawal
+// double-spend). So in production a missing secret REJECTS every callback; the
+// unsigned "weak" accept survives only in dev/demo where no real money moves.
 function verifyGeneric({ headers } = {}) {
   const secret = process.env.PAYMENTS_CALLBACK_SECRET || '';
-  if (!secret) return { ok: true, weak: true };
+  if (!secret) {
+    return process.env.NODE_ENV === 'production'
+      ? { ok: false, reason: 'no_secret_in_prod' }
+      : { ok: true, weak: true };
+  }
   const get = (k) => (typeof headers?.get === 'function' ? headers.get(k) : headers?.[k]);
   const provided = get('x-callback-secret') || '';
-  return provided && provided === secret ? { ok: true } : { ok: false, reason: 'bad_secret' };
+  if (!provided) return { ok: false, reason: 'missing_secret' };
+  // Constant-time compare — a `===` string compare leaks length/prefix timing.
+  const a = Buffer.from(String(provided));
+  const b = Buffer.from(secret);
+  if (a.length !== b.length) return { ok: false, reason: 'bad_secret' };
+  return crypto.timingSafeEqual(a, b) ? { ok: true } : { ok: false, reason: 'bad_secret' };
 }
 
 function parseGeneric(body = {}) {
@@ -265,8 +290,19 @@ function parseGeneric(body = {}) {
 /* ------------------------------------------------------------ adapter factory */
 function makeAdapter({ key, gateway, method, label, cfg, deposit, payout }) {
   const mode = modeFor(cfg.hasKeys, cfg.env || cfg.targetEnv);
+  // A mock adapter in production (keyless deploy) would mint fake settlements.
+  // Flag it so the routes refuse (503) before any row is written, and make the
+  // money-moving path itself throw as a hard backstop — no code path may credit.
+  const mockBlocked = mode === 'mock' && !isMockAllowed();
   const run = async (kind, realFn, args) => {
-    if (mode === 'mock') return mockResult(`${gateway.toUpperCase()}-${kind}`, { simulate: args?.simulate });
+    if (mode === 'mock') {
+      if (mockBlocked) {
+        const err = new Error('mock_payments_disabled_in_production');
+        err.code = 'MOCK_DISABLED';
+        throw err;
+      }
+      return mockResult(`${gateway.toUpperCase()}-${kind}`, { simulate: args?.simulate });
+    }
     try {
       return await realFn(cfg, args);
     } catch (e) {
@@ -280,6 +316,7 @@ function makeAdapter({ key, gateway, method, label, cfg, deposit, payout }) {
     method,
     label,
     mode,
+    mockBlocked,
     configured: cfg.hasKeys,
     requestDeposit: (args) => run('DEP', deposit, args),
     requestPayout: (args) => run('WDR', payout, args),
@@ -323,7 +360,7 @@ export function providersStatus() {
   const out = {};
   for (const key of ['mtn', 'orange']) {
     const p = getProvider(key);
-    out[key] = { label: p.label, method: p.method, gateway: p.gateway, mode: p.mode, configured: p.configured };
+    out[key] = { label: p.label, method: p.method, gateway: p.gateway, mode: p.mode, configured: p.configured, mockBlocked: p.mockBlocked };
   }
   return out;
 }

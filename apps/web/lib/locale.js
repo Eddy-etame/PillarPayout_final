@@ -169,9 +169,19 @@ function countryFromLanguage(lang) {
     const cc = parts[1].toUpperCase();
     if (LOCALES[cc]) return cc;
   }
-  // Bare language → best regional guess for our markets.
-  const map = { fr: 'CM', pt: 'BR', en: 'NG', hi: 'IN' };
-  return map[parts[0].toLowerCase()] || null;
+  // Bare language (no region tag) is NOT a country signal, and guessing one
+  // changes the CURRENCY the player sees. This used to map en -> NG, so any
+  // English browser without a CDN geo header — including an anglophone
+  // Cameroonian, and ~20% of Cameroon is anglophone — was quoted in ₦ Naira
+  // on a Cameroon-first product. Seeing a foreign currency reads as "this is
+  // not for me" and kills the funnel before the first bet.
+  //
+  // Exact regional tags are still honoured above (en-NG, fr-CM, pt-BR…). For a
+  // bare language we return null so the caller lands on FALLBACK (Cameroon /
+  // FCFA) — the home market — and the CDN's real country header (checked first
+  // in production via /api/geo) still overrides it for genuine foreign traffic.
+  // French is the exception worth keeping: it IS the home market's language.
+  return parts[0].toLowerCase() === 'fr' ? 'CM' : null;
 }
 
 /**

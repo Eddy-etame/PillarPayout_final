@@ -48,6 +48,8 @@ export async function POST(request) {
 
   const provider = getProvider(body?.provider);
   if (!provider) return json({ error: 'Choisissez MTN MoMo ou Orange Money.' }, 400);
+  // Mock mode auto-confirms payouts; never let it run against real balances in prod.
+  if (provider.mockBlocked) return json({ error: 'Paiements temporairement indisponibles.' }, 503);
 
   const amount = Math.round(Number(body?.amount));
   if (!Number.isFinite(amount) || amount < LIMITS.minWithdraw) {

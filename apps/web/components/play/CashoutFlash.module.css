@@ -1,0 +1,110 @@
+/* ============================================================================
+   CashoutFlash — the payoff frame. Composited only (opacity/transform/filter),
+   so it never fights the WebGL tower for the main thread mid-round.
+   ========================================================================== */
+
+.wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  /* click-through everywhere except the card: a player mid-round must still be
+     able to reach their bet controls the instant the frame is up. */
+  pointer-events: none;
+  animation: flashIn 220ms var(--pp-ease, cubic-bezier(0.2, 0.7, 0.2, 1)) both;
+}
+
+/* the light — mint core bleeding to gold, dark at the edges so the frame reads
+   as a moment rather than a wash */
+.burst {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(46% 40% at 50% 46%, rgba(37, 244, 192, 0.22), transparent 68%),
+    radial-gradient(80% 70% at 50% 50%, rgba(255, 176, 32, 0.14), transparent 72%),
+    radial-gradient(120% 100% at 50% 50%, transparent 42%, rgba(8, 9, 13, 0.72) 100%);
+  animation: burst 2.8s ease-out both;
+}
+
+.card {
+  position: relative;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: clamp(22px, 4vw, 34px) clamp(30px, 6vw, 58px);
+  text-align: center;
+  animation: pop 420ms var(--pp-ease, cubic-bezier(0.2, 0.7, 0.2, 1)) both;
+}
+
+.label {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  color: var(--pp-win, #25f4c0);
+}
+
+/* The number IS the screenshot. Monumental, tight, unmistakable at thumbnail
+   size in a WhatsApp list. */
+.mult {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(76px, 17vw, 188px);
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+  color: var(--pp-win, #25f4c0);
+  text-shadow: 0 0 60px rgba(37, 244, 192, 0.5), 0 6px 40px rgba(8, 9, 13, 0.8);
+}
+
+.payout {
+  font-family: var(--pp-font-mono);
+  font-size: clamp(19px, 3.6vw, 30px);
+  font-weight: 600;
+  color: var(--pp-text, #ece7dd);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: clamp(12px, 2.4vw, 20px);
+  padding-top: clamp(12px, 2.4vw, 18px);
+  border-top: 1px solid rgba(236, 231, 221, 0.12);
+}
+.brand img { display: block; filter: drop-shadow(0 0 10px rgba(255, 176, 32, 0.5)); }
+.brand b {
+  font-family: var(--pp-font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--pp-text, #ece7dd);
+}
+.brand i {
+  font-family: var(--pp-font-mono);
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--pp-gold, #ffb020);
+}
+
+@keyframes flashIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes burst {
+  0% { opacity: 0; transform: scale(0.86); }
+  18% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0.9; transform: scale(1.04); }
+}
+@keyframes pop {
+  0% { opacity: 0; transform: translateY(14px) scale(0.9); }
+  60% { transform: translateY(0) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* A player who disabled motion still gets the moment — it simply arrives
+   instead of animating. */
+@media (prefers-reduced-motion: reduce) {
+  .wrap, .burst, .card { animation: none; }
+  .burst { opacity: 1; }
+}

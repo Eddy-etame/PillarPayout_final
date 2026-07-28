@@ -10,6 +10,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase/client';
+import { ageFromDob, isAdultDob } from '@/lib/validation';
 import { reportSignal, applyReferral } from '@/lib/fingerprint';
 import { useAuth } from '@/hooks/useAuth';
 import { Tabs, Input, Button, Badge, useToast } from '@/components/ui';
@@ -65,6 +66,11 @@ function AuthPage() {
   // shared
   const [username, setUsername] = useState('');
   const [referral, setReferral] = useState('');
+  const [dob, setDob] = useState(''); // date-of-birth (ISO 'YYYY-MM-DD'), signup only
+
+  // Bound the date picker to plausible values: no future dates, nothing before 1900.
+  // (The real ">= 18" decision is isAdultDob — max just keeps the native UI sane.)
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   // phone flow
   const [dial, setDial] = useState('+237');
@@ -116,8 +122,33 @@ function AuthPage() {
     const data = {};
     if (username.trim()) data.username = username.trim();
     if (referral.trim()) data.referral_code = referral.trim();
+    // date_of_birth rides in the auth metadata → the DB trigger (migration 0006)
+    // re-checks >= 18 server-side and persists it to profiles. Harmless extra
+    // metadata on stacks where the column/trigger isn't migrated yet.
+    if (isAdultDob(dob)) data.date_of_birth = dob;
     return data;
-  }, [username, referral]);
+  }, [username, referral, dob]);
+
+  // Client-side 18+ gate for the SIGNUP forms. Returns true (and sets a clear
+  // French error) when the DOB is missing / invalid / under 18 — callers bail
+  // before ever touching Supabase, so no under-age OTP or account request goes out.
+  const blockedByAge = () => {
+    if (mode !== 'signup') return false;
+    if (!dob) {
+      setError('Veuillez indiquer votre date de naissance.');
+      return true;
+    }
+    const age = ageFromDob(dob);
+    if (age === null) {
+      setError('Entrez une date de naissance valide.');
+      return true;
+    }
+    if (age < 18) {
+      setError('Vous devez avoir 18 ans ou plus pour créer un compte.');
+      return true;
+    }
+    return false;
+  };
 
   const resetFeedback = () => {
     setError('');
@@ -159,6 +190,7 @@ function AuthPage() {
       setError('Entrez un numéro de téléphone valide.');
       return;
     }
+    if (blockedByAge()) return;
 
     setLoading(true);
     const { error: err } = await sb.auth.signInWithOtp({
@@ -240,6 +272,7 @@ function AuthPage() {
         setError('Le mot de passe doit contenir au moins 6 caractères.');
         return;
       }
+      if (blockedByAge()) return;
       setLoading(true);
       const { data, error: err } = await sb.auth.signUp({
         email: mail,
@@ -404,6 +437,19 @@ function AuthPage() {
                   onChange={(e) => setUsername(e.target.value)}
                 />
               )}
+              {isSignup && (
+                <Input
+                  label="Date de naissance"
+                  type="date"
+                  autoComplete="bday"
+                  max={todayIso}
+                  min="1900-01-01"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                  hint="Réservé aux 18 ans et plus."
+                  required
+                />
+              )}
               <div className={styles.phoneRow}>
                 <div className="pp-field">
                   <label className="pp-label" htmlFor="dial">Indicatif</label>
@@ -477,6 +523,19 @@ function AuthPage() {
                   autoComplete="nickname"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                />
+              )}
+              {isSignup && (
+                <Input
+                  label="Date de naissance"
+                  type="date"
+                  autoComplete="bday"
+                  max={todayIso}
+                  min="1900-01-01"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                  hint="Réservé aux 18 ans et plus."
+                  required
                 />
               )}
               <Input

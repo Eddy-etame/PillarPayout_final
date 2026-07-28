@@ -46,7 +46,8 @@ export async function POST(request) {
   // Resolve the operator from ?provider=, body, or the transaction row itself.
   const provider = getProvider(url.searchParams.get('provider') || body?.provider || body?.gateway);
 
-  // Verify the caller (shared secret in demo; per-operator scheme in production).
+  // First gate: verify the caller. Fails CLOSED in production when no secret is
+  // configured, so an unsigned/forged callback can never settle real money.
   const verifier = provider || getProvider('mtn'); // generic verifier is shared across operators
   const check = verifier.verifyCallback({ headers: request.headers, query: url.searchParams, rawBody });
   if (!check.ok) return json({ ok: false, error: 'unauthorized' }, 401);
@@ -76,6 +77,22 @@ export async function POST(request) {
     tx = data || null;
   }
   if (!tx) return json({ ok: false, error: 'transaction_not_found' }, 404);
+
+  // Second gate: re-verify bound to the gateway on the STORED row, never the
+  // attacker-supplied ?provider=. An attacker must not be able to pick a weaker
+  // verifier for a transaction that belongs to a different operator (defence for
+  // when per-operator MTN/Orange verifiers replace the shared secret).
+  const boundProvider = getProvider(tx.gateway) || verifier;
+  const bound = boundProvider.verifyCallback({ headers: request.headers, query: url.searchParams, rawBody });
+  if (!bound.ok) return json({ ok: false, error: 'unauthorized' }, 401);
+
+  // Replay / idempotency: a terminal transaction is already settled. Return the
+  // outcome without re-running settlement, so a retried or duplicated operator
+  // delivery can never double-credit or double-refund. (The settle.* claims are
+  // atomic too — this is the explicit, cheap first line of that guarantee.)
+  if (tx.status === 'success' || tx.status === 'failed') {
+    return json({ ok: true, transactionId: tx.id, status: tx.status, already: true });
+  }
 
   // Optional sanity check: log (never enforce credit on) a payload amount mismatch.
   if (parsed.amount != null && Number(parsed.amount) !== Number(tx.amount)) {

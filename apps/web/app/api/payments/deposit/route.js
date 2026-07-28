@@ -46,6 +46,9 @@ export async function POST(request) {
 
   const provider = getProvider(body?.provider);
   if (!provider) return json({ error: 'Choisissez MTN MoMo ou Orange Money.' }, 400);
+  // A keyless production deploy would fall back to mock mode and mint fake
+  // deposits into real balances — refuse before recording any intent.
+  if (provider.mockBlocked) return json({ error: 'Paiements temporairement indisponibles.' }, 503);
 
   const amount = Math.round(Number(body?.amount));
   if (!Number.isFinite(amount) || amount < LIMITS.minDeposit) {

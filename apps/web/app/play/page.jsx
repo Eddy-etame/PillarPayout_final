@@ -21,6 +21,8 @@ import { formatMoney, formatAmount, betPresets, resolveDefaultBet, FALLBACK } fr
 import { demoCopy, DEMO_KEYS } from '@/lib/demo';
 import { track } from '@/lib/analytics';
 import ConvertCta from '@/components/play/ConvertCta';
+import CashoutFlash from '@/components/play/CashoutFlash';
+import AgeGate from '@/components/AgeGate';
 import styles from './play.module.css';
 
 // SSR-stable initial stake: Cameroon / FCFA default, variant A (deterministic —
@@ -132,6 +134,8 @@ export default function Play() {
   const [fairOpen, setFairOpen] = useState(false);
   const [uid, setUid] = useState(null);
   const [muted, setMutedState] = useState(false);
+  // one-shot payload for the shareable win frame (null = dormant, costs nothing)
+  const [winFlash, setWinFlash] = useState(null);
   // Conversion CTA: { variant, amount } | null. Fired at demo emotional peaks.
   const [cta, setCta] = useState(null);
   const ctaGate = useRef({ lastEventId: 0, lastShownRound: -99, dismissals: 0, seen: {} });
@@ -300,6 +304,17 @@ export default function Play() {
     if (res?.ok) {
       play('cashout');
       const mult = formatMultiplier(res.multiplier);
+      // The payoff frame. A toast alone gave a winner nothing to screenshot —
+      // and a WhatsApp-first product with no shareable win moment is leaving
+      // its cheapest growth channel on the floor. Fire-and-forget: a new object
+      // is the trigger, so consecutive wins each get their own frame.
+      //
+      // Signed-in players ONLY. A guest's win already opens ConvertCta ("en vrai,
+      // ce retrait aurait été pour vous" + one-tap signup), which is a better use
+      // of that exact second for someone without an account. Firing both stacks
+      // two celebrations and the modal simply covers the frame — verified by
+      // screenshot. One moment per win: convert the guest, reward the member.
+      if (!isGuest) setWinFlash({ multiplier: mult, payout: money(res.payout), at: Date.now() });
       toast.success(isGuest ? dc.cashed(money(res.payout), mult) : `Encaissé · +${money(res.payout)} @ ${mult}`);
     } else if (res && res.ok === false && res.error) toast.error(errFr(res.error));
     return res;
@@ -571,6 +586,14 @@ export default function Play() {
 
   return (
     <main className={styles.play}>
+      {/* ---- HARD 18+ gate: the demo must not open to a minor. Guests only —
+             members already passed the age check at signup. Persisted, so a
+             returning adult is never nagged. ---- */}
+      {isGuest && <AgeGate active={isGuest} />}
+
+      {/* the shareable payoff frame — fires on every successful cash-out */}
+      <CashoutFlash win={winFlash} onDone={() => setWinFlash(null)} />
+
       {/* ---- Top bar ---- */}
       <header className={styles.topbar}>
         <div className={styles.brandGroup} ref={menuRef}>

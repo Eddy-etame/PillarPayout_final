@@ -264,8 +264,9 @@ function Responsible() {
             <h3>Réservé aux personnes majeures</h3>
             <p>
               PillarPayout est strictement interdit aux mineurs. L&apos;inscription exige d&apos;avoir
-              <b> 18 ans révolus</b>. Nous vérifions l&apos;identité (KYC) et fermons immédiatement tout
-              compte appartenant à une personne mineure, avec restitution encadrée des dépôts.
+              <b> 18 ans révolus</b>. Une vérification d&apos;identité (KYC) est requise avant tout
+              retrait d&apos;argent réel ; tout compte appartenant à une personne mineure est fermé,
+              avec restitution encadrée des dépôts.
             </p>
           </div>
         </div>

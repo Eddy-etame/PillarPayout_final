@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { DemoWallet } from '../src/wallet.js';
 import { RoundEngine, multiplierAt, timeToReach } from '../src/roundEngine.js';
 
@@ -26,9 +27,9 @@ test('timeToReach inverts multiplierAt', () => {
   assert.ok(Math.abs(multiplierAt(ms) - 2) < 1e-6);
 });
 
-test('winning cash-out credits floor(bet * multiplier)', () => {
+test('winning cash-out credits floor(bet * multiplier)', async () => {
   const { w, e } = bettingEngine(1000);
-  e.placeBet('u1', 100, {});
+  await e.placeBet('u1', 100, {});
   assert.equal(w.get('u1'), 900);
   // Enter running with a high crash so a 2x cash-out is safe.
   e.phase = 'running';
@@ -40,9 +41,9 @@ test('winning cash-out credits floor(bet * multiplier)', () => {
   assert.equal(w.get('u1'), 900 + Math.floor(100 * r.multiplier));
 });
 
-test('cannot cash out past the crash point', () => {
+test('cannot cash out past the crash point', async () => {
   const { e } = bettingEngine(1000);
-  e.placeBet('u1', 100, {});
+  await e.placeBet('u1', 100, {});
   e.phase = 'running';
   e.clientSeed = 'c';
   e.crashPoint = 1.5;
@@ -50,9 +51,9 @@ test('cannot cash out past the crash point', () => {
   assert.throws(() => e.cashOut('u1'), /Too late/);
 });
 
-test('a lost bet stays debited (no refund on crash)', () => {
+test('a lost bet stays debited (no refund on crash)', async () => {
   const { w, e } = bettingEngine(1000);
-  e.placeBet('u1', 250, {});
+  await e.placeBet('u1', 250, {});
   assert.equal(w.get('u1'), 750);
   e.phase = 'running';
   e.clientSeed = 'c';
@@ -63,17 +64,17 @@ test('a lost bet stays debited (no refund on crash)', () => {
   assert.equal(w.get('u1'), 750); // lost, not refunded
 });
 
-test('rejects out-of-limit bets and double bets', () => {
+test('rejects out-of-limit bets and double bets', async () => {
   const { e } = bettingEngine(1000);
-  assert.throws(() => e.placeBet('u1', 5, {}), /between/);
-  e.placeBet('u1', 100, {});
-  assert.throws(() => e.placeBet('u1', 100, {}), /Already/);
+  await assert.rejects(() => e.placeBet('u1', 5, {}), /between/);
+  await e.placeBet('u1', 100, {});
+  await assert.rejects(() => e.placeBet('u1', 100, {}), /Already/);
 });
 
-test('per-win multiplier cap (MAX_WIN_MULT) clamps a huge cash-out', () => {
+test('per-win multiplier cap (MAX_WIN_MULT) clamps a huge cash-out', async () => {
   // Disclosed per-win ceiling of 1.5x, well below the round's 5x crash point.
   const { w, e } = bettingEngine(1000, { maxWinMult: 1.5 });
-  e.placeBet('u1', 100, {});
+  await e.placeBet('u1', 100, {});
   e.phase = 'running';
   e.clientSeed = 'c';
   e.crashPoint = 5.0;
@@ -84,12 +85,12 @@ test('per-win multiplier cap (MAX_WIN_MULT) clamps a huge cash-out', () => {
   assert.equal(w.get('u1'), 900 + 150);
 });
 
-test('per-round exposure guard caps AGGREGATE payouts (whale protection)', () => {
+test('per-round exposure guard caps AGGREGATE payouts (whale protection)', async () => {
   // Budget only covers 300 of settlement across the whole round.
   const { w, e } = bettingEngine(10000, { maxRoundExposure: 300 });
-  e.placeBet('u1', 100, {});
-  e.placeBet('u2', 100, {});
-  e.placeBet('u3', 100, {});
+  await e.placeBet('u1', 100, {});
+  await e.placeBet('u2', 100, {});
+  await e.placeBet('u3', 100, {});
   e.phase = 'running';
   e.clientSeed = 'c';
   e.crashPoint = 5.0;
@@ -115,12 +116,104 @@ test('per-round exposure guard caps AGGREGATE payouts (whale protection)', () =>
   assert.equal(w.get('u3'), 10000 - 100 + 0);
 });
 
-test('cannot bet once running, cannot cash out while betting', () => {
+test('cannot bet once running, cannot cash out while betting', async () => {
   const { e } = bettingEngine(1000);
-  e.placeBet('u1', 100, {});
+  await e.placeBet('u1', 100, {});
   assert.throws(() => e.cashOut('u1'), /not running/);
   e.phase = 'running';
   e.crashPoint = 5;
   e.startTime = Date.now();
-  assert.throws(() => e.placeBet('u2', 100, {}), /closed/);
+  await assert.rejects(() => e.placeBet('u2', 100, {}), /closed/);
+});
+
+// ── Security fix 1: the awaited, authoritative bet debit ─────────────────────
+
+test('a bet whose wallet debit FAILS is rejected and never enters the round', async () => {
+  // A wallet whose debit rejects (insufficient funds / racing withdrawal / DB error).
+  const wallet = {
+    _bal: new Map([['u1', 1000]]),
+    get(u) { return this._bal.get(u) ?? 0; },
+    async debit() { throw new Error('insufficient_funds'); },
+    credit(u, a) { this._bal.set(u, this.get(u) + a); return this.get(u); },
+  };
+  const e = new RoundEngine(wallet);
+  e.phase = 'betting';
+  e.roundId = 1;
+  e.serverSeed = 'server';
+  e.serverSeedHash = 'hash';
+
+  await assert.rejects(() => e.placeBet('u1', 100, {}), /insufficient_funds/);
+  assert.equal(e.bets.has('u1'), false, 'a failed-debit bet must not be entered');
+
+  // The round runs; because the bet never entered, a cash-out finds nothing —
+  // so a payout can never settle on a stake the wallet did not collect.
+  e.phase = 'running';
+  e.clientSeed = 'c';
+  e.crashPoint = 5;
+  e.startTime = Date.now();
+  assert.throws(() => e.cashOut('u1'), /No active bet/);
+});
+
+test('the bet is only accepted AFTER the async debit resolves (authoritative)', async () => {
+  // An async wallet that resolves the debit on the next microtask.
+  const wallet = {
+    _bal: new Map([['u1', 1000]]),
+    get(u) { return this._bal.get(u) ?? 0; },
+    async debit(u, a) {
+      await Promise.resolve();
+      if (this.get(u) < a) throw new Error('Insufficient balance');
+      this._bal.set(u, this.get(u) - a);
+      return this.get(u);
+    },
+    credit(u, a) { this._bal.set(u, this.get(u) + a); return this.get(u); },
+  };
+  const e = new RoundEngine(wallet);
+  e.phase = 'betting';
+  e.roundId = 1;
+  const r = await e.placeBet('u1', 100, {});
+  assert.equal(r.balance, 900, 'balance reflects the committed debit');
+  const bet = e.bets.get('u1');
+  assert.ok(bet && bet.pending === false, 'the accepted bet is confirmed, not pending');
+});
+
+// ── Security fix 2: genuine client seed (anti-grind provable fairness) ───────
+
+test('bets require a genuine client seed when enforced (prod anti-grind)', async () => {
+  const e = new RoundEngine(new DemoWallet(1000), { requireClientSeed: true });
+  e.phase = 'betting';
+  e.roundId = 1;
+  e.serverSeed = 'server';
+  e.serverSeedHash = 'hash';
+
+  // No client seed -> rejected, and NOT entered (so no seed-less round exists).
+  await assert.rejects(() => e.placeBet('u1', 100, {}), /client seed/i);
+  assert.equal(e.bets.has('u1'), false);
+
+  // With a genuine per-player seed -> accepted.
+  await e.placeBet('u1', 100, { clientSeed: 'player-entropy-abc' });
+  assert.equal(e.bets.has('u1'), true);
+});
+
+test('crash point cannot be derived from the old server-predictable seed', async () => {
+  // The locked round seed is a function of REAL player entropy — never the
+  // predictable `public:<roundId>` value the server knows at commit time.
+  const e = new RoundEngine(new DemoWallet(1000));
+  e.phase = 'betting';
+  e.roundId = 7;
+  e.serverSeed = 'server';
+  e.serverSeedHash = 'hash';
+  await e.placeBet('u1', 100, { clientSeed: 'seed-A' });
+
+  const locked = e._lockClientSeed();
+  const predictable = crypto.createHash('sha256').update(`public:${e.roundId}`).digest('hex');
+  assert.notEqual(locked, predictable, 'must not use the server-predictable fallback');
+
+  // Deterministic in the player's entropy (verifier == generator holds).
+  const expected = crypto.createHash('sha256').update('seed-A').digest('hex');
+  assert.equal(locked, expected);
+
+  // A zero-bet round still avoids the predictable public seed (per-process entropy).
+  const empty = new RoundEngine(new DemoWallet(1000));
+  empty.roundId = 7;
+  assert.notEqual(empty._lockClientSeed(), predictable);
 });

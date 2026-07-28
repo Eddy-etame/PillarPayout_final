@@ -41,6 +41,12 @@ export class RoundEngine extends EventEmitter {
     this.maxRoundExposure = opts.maxRoundExposure ?? config.maxRoundExposure;
     this.roundExposure = 0; // aggregate payout settled in the current round
 
+    // Provable-fairness: when enforced (production / real-money), every bet MUST
+    // carry a genuine per-player client seed. Those seeds arrive AFTER the
+    // serverSeedHash commit and are outside the server's control, so the server
+    // cannot grind a favourable serverSeed. Off in local/demo so guests can play.
+    this.requireClientSeed = opts.requireClientSeed ?? config.requireClientSeed;
+
     this.roundId = 0;
     this.phase = 'idle';
     this.bets = new Map(); // userId -> { amount, username, clientSeed, cashedOut, cashoutMultiplier }
@@ -53,6 +59,9 @@ export class RoundEngine extends EventEmitter {
 
     this._tick = null;
     this._timer = null;
+    // Per-process random secret, used only as fallback entropy for zero-bet
+    // rounds (see _lockClientSeed). Never revealed; carries no money exposure.
+    this._entropy = crypto.randomBytes(16).toString('hex');
   }
 
   start() {
@@ -84,9 +93,22 @@ export class RoundEngine extends EventEmitter {
   }
 
   _lockClientSeed() {
-    const seeds = [...this.bets.values()].map((b) => b.clientSeed).filter(Boolean).sort();
-    const material = seeds.length ? seeds.join('|') : `public:${this.roundId}`;
-    return crypto.createHash('sha256').update(material).digest('hex');
+    // Combine the GENUINE per-player client seeds contributed by CONFIRMED bets
+    // during betting. They arrive after the serverSeedHash commit, so the server
+    // could not have predicted them when it chose serverSeed => no grind.
+    const seeds = [...this.bets.values()]
+      .filter((b) => !b.pending)
+      .map((b) => b.clientSeed)
+      .filter(Boolean)
+      .sort();
+    if (seeds.length) {
+      return crypto.createHash('sha256').update(seeds.join('|')).digest('hex');
+    }
+    // No player entropy => a zero-stake round (no wager is exposed, so there is
+    // no victim to grind against). We still refuse the old, purely
+    // server-PREDICTABLE `public:<roundId>` seed: derive from a per-process
+    // random secret an outside observer cannot reproduce.
+    return crypto.createHash('sha256').update(`${this._entropy}:${this.roundId}`).digest('hex');
   }
 
   _enterRunning() {
@@ -118,6 +140,7 @@ export class RoundEngine extends EventEmitter {
     clearInterval(this._tick);
     this.phase = 'crashed';
     for (const [userId, bet] of this.bets) {
+      if (bet.pending) continue; // unconfirmed stake — refunded when its debit resolves
       if (!bet.cashedOut) this.emit('bet:lost', { userId, amount: bet.amount, roundId: this.roundId });
     }
     const reveal = {
@@ -134,19 +157,48 @@ export class RoundEngine extends EventEmitter {
     this._timer = setTimeout(() => this._enterBetting(), config.crashPauseMs);
   }
 
-  placeBet(userId, amount, { username, clientSeed } = {}) {
+  async placeBet(userId, amount, { username, clientSeed } = {}) {
     if (this.phase !== 'betting') throw new Error('Betting is closed');
     if (this.bets.has(userId)) throw new Error('Already placed a bet this round');
     if (!(amount >= config.minBet && amount <= config.maxBet)) {
       throw new Error(`Bet must be between ${config.minBet} and ${config.maxBet}`);
     }
-    this.wallet.debit(userId, amount);
+    // Genuine per-player entropy is mandatory on the real-money book (anti-grind).
+    const seed = clientSeed ? String(clientSeed).slice(0, 128) : null;
+    if (this.requireClientSeed && !seed) throw new Error('A client seed is required');
+
+    // Reserve the slot SYNCHRONOUSLY (before any await) so a concurrent bet from
+    // the same user can't slip past the has()-guard and double-debit while the
+    // authoritative debit is in flight. Marked pending until the DB confirms.
+    const round = this.roundId;
     this.bets.set(userId, {
       amount,
       username: username || userId,
-      clientSeed: clientSeed || null,
+      clientSeed: seed,
       cashedOut: false,
+      pending: true,
     });
+
+    // AUTHORITATIVE + AWAITED debit. The bet is accepted only after the stake is
+    // actually collected. A failed debit (insufficient funds, a racing web
+    // withdrawal, a DB error) rejects the bet — it never enters the round, so a
+    // payout can never settle on a stake the ledger did not collect.
+    try {
+      await this.wallet.debit(userId, amount);
+    } catch (e) {
+      this.bets.delete(userId);
+      throw e;
+    }
+
+    // The debit committed while we were awaiting; make sure the round didn't move
+    // on underneath us. If it did, the bet can't play — refund the collected stake.
+    if (this.phase !== 'betting' || this.roundId !== round || !this.bets.has(userId)) {
+      this.bets.delete(userId);
+      this.wallet.credit(userId, amount);
+      throw new Error('Betting is closed');
+    }
+
+    this.bets.get(userId).pending = false;
     this.emit('bet', { userId, username: username || userId, amount, roundId: this.roundId });
     return { balance: this.wallet.get(userId), roundId: this.roundId };
   }
@@ -155,6 +207,7 @@ export class RoundEngine extends EventEmitter {
     if (this.phase !== 'running') throw new Error('Round is not running');
     const bet = this.bets.get(userId);
     if (!bet) throw new Error('No active bet');
+    if (bet.pending) throw new Error('Bet not confirmed'); // debit not yet collected
     if (bet.cashedOut) throw new Error('Already cashed out');
     const elapsed = Date.now() - this.startTime;
     const live = multiplierAt(elapsed);

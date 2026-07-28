@@ -118,6 +118,17 @@
   transition: color var(--pp-fast) ease;
 }
 .catBtn:hover { color: var(--pp-text-muted); }
+
+/* Touch: these category tabs were 28px tall — the worst tap targets in the
+   product, on a page a confused player reaches for FIRST, on a market that is
+   ~90% smartphone. The underline sits on the element's box, so we grow the top
+   padding only: the 44px touch box is met without moving the rule or the text. */
+@media (hover: none), (max-width: 700px) {
+  .catBtn {
+    min-height: 44px;
+    padding-top: 16px;
+  }
+}
 .catActive { color: var(--pp-text); }
 .catActive::after {
   content: '';

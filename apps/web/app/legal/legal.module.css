@@ -86,6 +86,16 @@
 .indexItem:last-child {
   border-bottom: 1px solid var(--pp-hair-soft);
 }
+
+/* Touch: measured 41px tall on a 390px Android — just under the 44px floor, and
+   these are the jump-links a player uses to find "Jeu responsable". The row is
+   padding-driven, so a min-height alone would not grow it; the guard is explicit. */
+@media (hover: none), (max-width: 700px) {
+  .indexItem {
+    min-height: 44px;
+    align-items: center;
+  }
+}
 .indexItem::before {
   content: '';
   position: absolute;

@@ -755,8 +755,11 @@ body::after {
   .pp-footer__links { gap: 0 var(--pp-s5); }
   .pp-footer__links a { display: inline-flex; align-items: center; min-height: 44px; }
 
-  /* toast dismiss was an 18px glyph */
-  .pp-toast__x { width: 40px; height: 40px; margin: -10px -8px -10px 0; }
+  /* toast dismiss was an 18px glyph; 40px still missed the 44px touch floor —
+     and this button is how a player clears a "mise placée" / error toast that
+     is covering the board mid-round. Negative margin absorbs the extra size so
+     the toast's own height does not grow. */
+  .pp-toast__x { width: 44px; height: 44px; margin: -12px -10px -12px 0; }
 
   /* 9px mono keys ("EN LIGNE", "CE TOUR", "MISÉ") are the labels that tell a
      player what the number above them means. 9px reads as texture on a phone. */

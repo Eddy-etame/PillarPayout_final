@@ -51,7 +51,13 @@ export class SupabaseWallet {
     return this.balances.get(userId) ?? 0;
   }
 
-  debit(userId, amount) {
+  // AWAITED, AUTHORITATIVE debit. Unlike a payout, a bet's stake must be
+  // collected in the DB *before* the engine accepts the bet — otherwise a
+  // swallowed wallet_bet failure (insufficient funds, a racing web withdrawal,
+  // a transient DB error) would let the house pay winnings on an uncollected
+  // stake. So this resolves only after wallet_bet COMMITS, and throws on failure
+  // so the engine rejects the bet.
+  async debit(userId, amount) {
     const bal = this.get(userId);
     if (!(amount > 0)) throw new Error('Invalid amount');
     if (bal < amount) throw new Error('Insufficient balance');
@@ -61,39 +67,40 @@ export class SupabaseWallet {
     if (b?.active && amount > b.maxBet) {
       throw new Error(`Max bet while a bonus is active is ${b.maxBet}`);
     }
-    const next = bal - amount;
-    this.balances.set(userId, next);
-    this._move(userId, 'wallet_bet', amount);
-    return next;
+    await this._move(userId, 'wallet_bet', amount); // throws if the RPC fails
+    return this.get(userId);
   }
 
   credit(userId, amount) {
     const bal = this.get(userId);
     if (!(amount >= 0)) throw new Error('Invalid amount');
     const next = bal + amount;
+    // A payout credits money genuinely owed on an already-collected bet, so it
+    // can stay optimistic: update the cache now and reconcile from the RPC. It
+    // never creates exposure the way an unconfirmed debit would.
     this.balances.set(userId, next);
-    if (amount > 0) this._move(userId, 'wallet_payout', amount);
+    if (amount > 0) this._move(userId, 'wallet_payout', amount).catch(() => {});
     return next;
   }
 
-  // --- authoritative money move (fire, then reconcile from the snapshot) ----
-  _move(userId, fn, amount) {
+  // --- authoritative money move: await the RPC, then reconcile the snapshot ----
+  // Resolves with the wallet snapshot on success; REJECTS on RPC error so an
+  // awaiting caller (debit) can reject the bet.
+  async _move(userId, fn, amount) {
     const seq = (this._seq.get(userId) ?? 0) + 1;
     this._seq.set(userId, seq);
-    this.admin
-      .rpc(fn, { p_user: userId, p_amount: amount })
-      .then(({ data, error }) => {
-        if (error) {
-          console.error(`[wallet] ${fn}(${amount}) failed for ${userId}: ${error.message}`);
-          return;
-        }
-        // Only the most recently issued move reconciles the cache, so an
-        // out-of-order RPC response can't clobber a newer local mutation.
-        if (this._seq.get(userId) !== seq) return;
-        this._applySnapshot(userId, data);
-        const authoritative = this.get(userId);
-        if (Number.isFinite(authoritative)) this.onSync?.(userId, authoritative);
-      })
-      .catch((e) => console.error(`[wallet] ${fn} threw for ${userId}: ${e?.message || e}`));
+    const { data, error } = await this.admin.rpc(fn, { p_user: userId, p_amount: amount });
+    if (error) {
+      console.error(`[wallet] ${fn}(${amount}) failed for ${userId}: ${error.message}`);
+      throw new Error(error.message || `${fn} failed`);
+    }
+    // Only the most recently issued move reconciles the cache, so an
+    // out-of-order RPC response can't clobber a newer local mutation.
+    if (this._seq.get(userId) === seq) {
+      this._applySnapshot(userId, data);
+      const authoritative = this.get(userId);
+      if (Number.isFinite(authoritative)) this.onSync?.(userId, authoritative);
+    }
+    return data;
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { getSocket } from '@/lib/socket';
+import { getSocket, getClientSeed } from '@/lib/socket';
 import { reportSignal } from '@/lib/fingerprint';
 
 const initial = {
@@ -126,7 +126,7 @@ export function useGame() {
       new Promise((resolve) => {
         const s = socketRef.current;
         if (!s) return resolve({ ok: false, error: 'not connected' });
-        s.emit('bet', { amount }, (res) => {
+        s.emit('bet', { amount, clientSeed: getClientSeed() }, (res) => {
           if (res?.ok) {
             // Anti-abus : lie l'appareil au compte lors d'une vraie mise (1×/session).
             reportSignal('bet');

@@ -200,16 +200,52 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <main className={`pp-container ${styles.page}`}>
-        <div className={styles.gate}>
-          <Reveal as="span" className="pp-eyebrow">Profil</Reveal>
-          <Reveal as="h1" variant="up" delay={70} className={styles.name}>Connectez-vous.</Reveal>
-          <Reveal as="p" delay={160} className="pp-muted">
-            Connectez-vous pour voir votre solde, vos statistiques et votre programme de parrainage.
-          </Reveal>
-          <Reveal delay={250}>
-            <Link href="/auth" className="pp-btn pp-btn--gold">
-              Connexion
-            </Link>
+        {/* The headline here used to be "Connectez-vous." — an instruction, not a
+            reason, over ~60% dead space. It told a visitor what to do without
+            ever saying what was behind the door. Now the door is glass: the four
+            things this account actually holds are listed, including the limits
+            and self-exclusion tools most betting sites bury. Leading with
+            "vos limites" is deliberate — on a real-money product, showing the
+            brakes is the trust move, and it is the brand's whole position. */}
+        <div className={styles.gateGrid}>
+          <div className={styles.gate}>
+            <Reveal as="span" className="pp-eyebrow">Profil</Reveal>
+            <Reveal as="h1" variant="up" delay={70} className={styles.name}>
+              Vos chiffres.<br />Vos limites.
+            </Reveal>
+            <Reveal as="p" delay={160} className="pp-muted">
+              Votre solde, chaque tour que vous avez joué, vos filleuls — et les
+              garde-fous que vous fixez vous-même.
+            </Reveal>
+            <Reveal delay={250} className={styles.gateCtas}>
+              <Link href="/auth" className="pp-btn pp-btn--gold pp-btn--lg">
+                Connexion
+              </Link>
+              <Link href="/play" className="pp-btn pp-btn--ghost pp-btn--lg">
+                Essayer en démo →
+              </Link>
+            </Reveal>
+          </div>
+
+          <Reveal delay={200} className={styles.gateAside}>
+            <ul className={styles.gateList}>
+              <li>
+                <b>Solde &amp; historique</b>
+                <span>Chaque mise, chaque retrait, horodatés.</span>
+              </li>
+              <li>
+                <b>Statistiques</b>
+                <span>Multiplicateur moyen, meilleur tour, séries.</span>
+              </li>
+              <li>
+                <b>Parrainage</b>
+                <span>Votre code, vos filleuls, vos gains de parrain.</span>
+              </li>
+              <li>
+                <b>Jeu responsable</b>
+                <span>Limites de dépôt et de perte, auto-exclusion.</span>
+              </li>
+            </ul>
           </Reveal>
         </div>
       </main>

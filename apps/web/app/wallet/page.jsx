@@ -39,18 +39,67 @@ export default function RechargePage() {
     return (
       <section className={`${styles.wrap} pp-atmos`}>
         <div className="pp-container">
-          <div className={styles.gate}>
-            <Reveal as="p" className="pp-eyebrow">Portefeuille</Reveal>
-            <Reveal as="h1" variant="up" delay={70} className={styles.title}>
-              Rechargez.<br />Encaissez.
-            </Reveal>
-            <Reveal as="p" delay={160} className={styles.sub}>
-              Connectez-vous pour recharger votre compte et retirer vos gains — Mobile Money, en toute sécurité.
-            </Reveal>
-            <Reveal delay={250}>
-              <Link href="/auth" className="pp-btn pp-btn--gold pp-btn--lg">
-                Se connecter
-              </Link>
+          {/* The signed-out wallet used to be a headline, one line of copy and a
+              login button on ~60% dead space — on the screen where money enters.
+              It gave a player no reason to trust us with a deposit and no path
+              other than "sign in". Now it answers the four questions someone
+              actually has before paying (which rail, how little can I start
+              with, how do I get money OUT, why should I believe the game) and
+              offers the démo, which needs no account at all. Every claim below
+              is grounded: the rails are the ones configured in the payment
+              layer, 1 000 FCFA is PAYMENTS_MIN_DEPOSIT, and same-number
+              withdrawal is the AML-safe design we actually implement. */}
+          <div className={styles.gateGrid}>
+            <div className={styles.gate}>
+              <Reveal as="p" className="pp-eyebrow">Portefeuille</Reveal>
+              <Reveal as="h1" variant="up" delay={70} className={styles.title}>
+                Rechargez.<br />Encaissez.
+              </Reveal>
+              <Reveal as="p" delay={160} className={styles.sub}>
+                Rechargez par Mobile Money, jouez, et retirez vos gains vers le même
+                numéro. Votre solde reste le vôtre.
+              </Reveal>
+              <Reveal delay={250} className={styles.gateCtas}>
+                <Link href="/auth" className="pp-btn pp-btn--gold pp-btn--lg">
+                  Se connecter
+                </Link>
+                <Link href="/play" className="pp-btn pp-btn--ghost pp-btn--lg">
+                  Essayer en démo →
+                </Link>
+              </Reveal>
+              <Reveal as="p" delay={320} className={styles.gateNote}>
+                La démo ne demande aucun compte et n’utilise pas d’argent réel.
+              </Reveal>
+            </div>
+
+            <Reveal delay={200} className={styles.gateAside}>
+              <div className={styles.gateRails}>
+                <span className={styles.gateRailsLabel}>Moyens de paiement</span>
+                <div className={styles.gateRailRow}>
+                  <b>MTN MoMo</b>
+                  <b>Orange Money</b>
+                </div>
+              </div>
+              <dl className={styles.gateFacts}>
+                <div>
+                  <dt>Dépôt minimum</dt>
+                  <dd>1 000 FCFA</dd>
+                </div>
+                <div>
+                  <dt>Retrait</dt>
+                  <dd>Vers votre propre numéro</dd>
+                </div>
+                <div>
+                  <dt>Chaque tour</dt>
+                  <dd>
+                    <Link href="/fairness" className="pp-gold-text">Vérifiable par vous</Link>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Âge requis</dt>
+                  <dd>18 ans et plus</dd>
+                </div>
+              </dl>
             </Reveal>
           </div>
         </div>
