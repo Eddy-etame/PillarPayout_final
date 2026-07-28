@@ -86,3 +86,8 @@ temp/
 
 # old git backup (local only)
 .git_OLD_backup*
+
+# Uploadable env bundles (contain live secrets) — never commit.
+render.env
+*.env
+!*.env.example

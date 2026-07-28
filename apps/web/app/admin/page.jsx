@@ -28,10 +28,15 @@ const TIMEFRAMES = [
   { value: 'monthly', label: 'Mois' },
 ];
 
+// The engine's published edge (apps/game-server/src/config.js → HOUSE_EDGE).
+// Used as the console's fallback so it can never print "EDGE —%" or "EDGE 0%"
+// next to a site that publishes 10 % to every player.
+const PUBLISHED_EDGE = 10;
+
 function relTime(iso) {
-  if (!iso) return '—';
+  if (!iso) return 'jamais';
   const d = new Date(iso).getTime();
-  if (Number.isNaN(d)) return '—';
+  if (Number.isNaN(d)) return 'date invalide';
   const diff = Math.round((Date.now() - d) / 1000);
   if (diff < 5) return 'à l’instant';
   if (diff < 60) return `il y a ${diff}s`;
@@ -263,7 +268,7 @@ export default function AdminPage() {
             <Badge tone={gameOn ? 'mint' : 'crash'} dot>
               {g.isPaused ? 'EN PAUSE' : gameOn ? 'JEU ACTIF' : 'ARRÊTÉ'}
             </Badge>
-            <Badge tone="gold">EDGE {p.houseEdge ?? data.houseEdge ?? '—'}%</Badge>
+            <Badge tone="gold">EDGE {p.houseEdge ?? data.houseEdge ?? PUBLISHED_EDGE}%</Badge>
             <Button variant="ghost" size="sm" onClick={() => fetchData(true)}>Actualiser</Button>
           </div>
           <span className={s.metaStamp}>
@@ -446,7 +451,7 @@ export default function AdminPage() {
             <Metric hero tone="gold" label="Revenu total" value={compact(p.totalRevenue)} unit="FCFA" sub={formatFCFA(p.totalRevenue)} />
             <Metric tone="mint" label="Bénéfice net" value={compact(p.netProfit)} unit="FCFA" sub={`Marge ${p.profitMargin ?? 0}%`} />
             <Metric label="Joueurs actifs" value={formatNumber(g.activePlayers)} sub={`${formatNumber(u.activeUsers)} actifs / 24h`} />
-            <Metric tone="gold" label="Marge maison" value={`${p.houseEdge ?? data.houseEdge ?? 0}`} unit="%" sub="Transparente & vérifiable" />
+            <Metric tone="gold" label="Marge maison" value={`${p.houseEdge ?? data.houseEdge ?? PUBLISHED_EDGE}`} unit="%" sub="Transparente & vérifiable" />
           </div>
 
           <div className={s.grid2}>
@@ -635,7 +640,7 @@ export default function AdminPage() {
             <span className={s.eyebrow}><i />Manche en cours</span>
             <div className={`${s.kpiBand} ${s.kpiBand4}`} style={{ marginTop: 'var(--pp-s3)' }}>
               <Metric tone="gold" label="Manche" value={`#${formatNumber(g.currentRound)}`} />
-              <Metric tone={gameOn ? 'mint' : 'plain'} label="État" value={(g.gameState || '—').toUpperCase()} />
+              <Metric tone={gameOn ? 'mint' : 'plain'} label="État" value={(g.gameState || 'hors ligne').toUpperCase()} />
               <Metric tone="mint" label="Point de crash" value={formatMultiplier(g.crashPoint || 0)} />
               <Metric tone="gold" label="Multiplicateur" value={formatMultiplier(g.multiplier || 1)} />
             </div>
@@ -645,7 +650,7 @@ export default function AdminPage() {
             <div className={s.kpiBand} style={{ marginTop: 'var(--pp-s3)' }}>
               <Metric label="Joueurs actifs" value={formatNumber(g.activePlayers)} />
               <Metric tone="gold" label="Mises · 24h" value={compact(g.totalBets)} unit="FCFA" />
-              <Metric tone="gold" label="Avantage maison" value={`${g.houseAdvantage ?? data.houseEdge ?? 0}`} unit="%" />
+              <Metric tone="gold" label="Avantage maison" value={`${g.houseAdvantage ?? data.houseEdge ?? PUBLISHED_EDGE}`} unit="%" />
             </div>
           </div>
 

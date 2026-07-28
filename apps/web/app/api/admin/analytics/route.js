@@ -24,7 +24,12 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const HOUSE_EDGE = 4.0; // % — transparent configured target, used only until there is live turnover.
+// % — the CONFIGURED edge of the engine, used only until there is live turnover
+// to compute the actual one. This must track apps/game-server/src/config.js
+// (HOUSE_EDGE, default 0.10) or the console contradicts the number the site
+// publishes to players — it was 4.0 here while the engine and the landing page
+// both said 10 %, which is the kind of discrepancy a regulator reads as intent.
+const HOUSE_EDGE = Number(process.env.HOUSE_EDGE || 0.1) * 100;
 
 // Time windows.
 const HOUR = 3_600_000;

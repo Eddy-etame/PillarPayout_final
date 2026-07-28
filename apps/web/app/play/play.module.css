@@ -524,6 +524,110 @@
 .hmid { color: var(--pp-gold); border-color: rgba(255, 176, 32, 0.3); }
 .hhigh { color: var(--pp-win); border-color: rgba(37, 244, 192, 0.35); }
 
+/* ── HONEST EMPTY STATES ────────────────────────────────────────────────────
+   The results tape, the round number and the stats rail are the first things a
+   cold visitor reads on the main action screen. A shimmering placeholder says
+   "one second"; an em dash says "this is broken". Same missing data. */
+.hchipSkel {
+  flex: 0 0 auto;
+  height: 29px;
+  border-radius: var(--pp-r-pill);
+  border: 1px solid var(--pp-line);
+  background: linear-gradient(
+    90deg,
+    rgba(236, 231, 221, 0.03) 0%,
+    rgba(255, 176, 32, 0.13) 45%,
+    rgba(236, 231, 221, 0.03) 90%
+  );
+  background-size: 240% 100%;
+  animation: pp-skel-play 1.7s ease-in-out infinite;
+}
+.histNote {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--pp-text-dim);
+  padding: 7px 2px;
+  max-width: 62ch;
+}
+.skelVal {
+  display: inline-block;
+  vertical-align: -2px;
+  width: 42px;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(236, 231, 221, 0.05) 0%,
+    rgba(255, 176, 32, 0.18) 45%,
+    rgba(236, 231, 221, 0.05) 90%
+  );
+  background-size: 240% 100%;
+  animation: pp-skel-play 1.5s ease-in-out infinite;
+}
+@keyframes pp-skel-play {
+  0% { background-position: 130% 0; }
+  100% { background-position: -60% 0; }
+}
+/* a word, not a numeral — keep it from being sized like a figure */
+.statWord :global(.pp-stat__value) {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+/* the link banner: what is wrong, what is still true, and a button */
+.linkBanner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 var(--pp-s3) 10px;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 176, 32, 0.28);
+  border-radius: var(--pp-r-md, 12px);
+  background: rgba(255, 176, 32, 0.06);
+}
+.linkBanner p {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pp-text-muted);
+}
+.linkBanner b { color: var(--pp-text); }
+.linkDot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pp-gold);
+  box-shadow: 0 0 9px rgba(255, 176, 32, 0.6);
+  animation: pp-linkpulse 1.6s ease-in-out infinite;
+}
+@keyframes pp-linkpulse { 50% { opacity: 0.35; } }
+.linkRetry {
+  flex: 0 0 auto;
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  border-radius: var(--pp-r-pill);
+  border: 1px solid rgba(255, 176, 32, 0.45);
+  background: transparent;
+  color: var(--pp-gold);
+  cursor: pointer;
+}
+.linkRetry:hover { background: rgba(255, 176, 32, 0.12); }
+@media (max-width: 640px) {
+  .linkBanner { flex-wrap: wrap; margin: 0 10px 10px; }
+  .linkBanner p { flex: 1 1 100%; order: 2; }
+  .linkRetry { order: 3; margin-left: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hchipSkel,
+  .skelVal,
+  .linkDot { animation: none; }
+}
+
 /* ---- Right: social rail ------------------------------------------------ */
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 12px; }

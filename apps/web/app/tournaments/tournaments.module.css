@@ -78,6 +78,32 @@
   margin-top: 4px;
 }
 
+/* A word, not a numeral — 68px is a size for figures, not for prose. */
+.headStatWord {
+  font-size: clamp(26px, 3.4vw, 38px);
+  letter-spacing: -0.02em;
+  color: var(--pp-gold);
+}
+.headStat .headStatWord + .headStatUnit {
+  font-family: var(--pp-font-body, inherit);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  line-height: 1.5;
+  max-width: 42ch;
+  text-transform: none;
+}
+
+/* The honest stand-in for the four-zero strip. */
+.statsNote {
+  border-block: 1px solid var(--pp-hair);
+  padding-block: var(--pp-s4);
+  margin-bottom: var(--pp-s6);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--pp-text-muted);
+  max-width: 68ch;
+}
+
 /* --- Facts strip -------------------------------------------------------- */
 .stats {
   display: flex;

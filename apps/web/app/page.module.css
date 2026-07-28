@@ -183,6 +183,77 @@
   background: var(--pp-line);
 }
 
+/* ── THE HONEST EMPTY STATES ────────────────────────────────────────────────
+   A first-time visitor cannot tell a WebSocket from a broken build. An em dash
+   under "joueurs en ligne" reads as "this product is dead"; a shimmering bar
+   reads as "one second". Same absence of data, opposite verdict. */
+.skelVal {
+  display: block;
+  width: 46px;
+  height: 15px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(236, 231, 221, 0.05) 0%,
+    rgba(255, 176, 32, 0.16) 45%,
+    rgba(236, 231, 221, 0.05) 90%
+  );
+  background-size: 240% 100%;
+  animation: pp-skel 1.5s ease-in-out infinite;
+}
+@keyframes pp-skel {
+  0% { background-position: 130% 0; }
+  100% { background-position: -60% 0; }
+}
+/* the connecting dot: amber and breathing, not the dead grey of "offline" */
+.stripDot[data-link='connecting'] {
+  background: var(--pp-gold);
+  box-shadow: 0 0 8px rgba(255, 176, 32, 0.55);
+  animation: pp-pulse 1.4s ease-in-out infinite;
+}
+.stripDot[data-link='offline'] {
+  background: var(--pp-text-dim);
+  box-shadow: none;
+}
+/* the offline sentence: replaces the blank instruments entirely */
+.stripNote {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--pp-text-muted);
+}
+.stripNote b {
+  color: var(--pp-gold);
+  font-family: var(--pp-font-mono);
+  font-weight: 600;
+}
+.baseLive[data-link='offline'] {
+  align-items: flex-start;
+}
+/* tape skeleton — the marquee keeps its heartbeat without inventing results */
+.chipSkel {
+  flex: 0 0 auto;
+  height: 26px;
+  border-radius: var(--pp-r-pill);
+  border: 1px solid var(--pp-line);
+  background: linear-gradient(
+    90deg,
+    rgba(236, 231, 221, 0.03) 0%,
+    rgba(255, 176, 32, 0.12) 45%,
+    rgba(236, 231, 221, 0.03) 90%
+  );
+  background-size: 240% 100%;
+  animation: pp-skel 1.9s ease-in-out infinite;
+}
+.chipsNote {
+  max-width: 46ch;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--pp-text-muted);
+}
+
 /* CTAs */
 .ctas {
   display: flex;
@@ -968,6 +1039,10 @@
   padding: 3px 9px;
   opacity: 0.72;
 }
+.baseTape .chipSkel {
+  height: 21px;
+  opacity: 0.62;
+}
 
 /* ── the copy: low and left, so there is sky above it to climb into ────── */
 .baseCopy {
@@ -1396,6 +1471,13 @@
   border-radius: 11px;
   background: rgba(0, 0, 0, 0.36);
   border: 1px solid var(--pp-line-soft);
+}
+/* the waiting/offline stand-in is a SENTENCE, not a hash — break-all would
+   guillotine it mid-word ("du tou / r") and read as corrupted data */
+.verifierHash[data-pending] {
+  word-break: normal;
+  overflow-wrap: break-word;
+  color: var(--pp-text-dim);
 }
 .verifierFacts {
   display: grid;
@@ -2000,6 +2082,23 @@
     transform: none;
     padding-top: 0;
   }
+  /* THE INVISIBLE BOARD.
+     `--rel` is the RELEASE: the tail of a pinned scene, where the stage
+     dissolves just before the sticky lets go, so the last card does not scroll
+     up through the next act's headline. Both scenes are un-pinned here — there
+     is no sticky to release — but the engine keeps writing `--rel` (it is
+     computed from the scene's own rect, which still exists), and it writes it
+     INLINE, so the stylesheet cannot cancel it at the source.
+     Result, measured at 390px: `.hTrack` reached opacity 0 at exactly the
+     scroll where the closing board — four live stat count-ups and an ENTRER
+     CTA — entered the viewport. On a phone that whole panel was invisible, and
+     the same fade was pulling the chapter stage down with it. Cancel it at the
+     consumers instead. */
+  .chapStage,
+  .hTrack {
+    opacity: 1;
+    transform: none;
+  }
   .hPanel,
   .hLead,
   .hBoard {
@@ -2012,6 +2111,251 @@
     display: none;
   }
   .hRail {
+    display: none;
+  }
+}
+
+/* ============================================================================
+   MOBILE LEGIBILITY — ≤700px. THE 90% CASE.
+   ============================================================================
+   The desktop composition is approved and is NOT touched: every rule in this
+   block is gated behind 700px, and each one only ever (a) adds local darkening
+   behind copy, or (b) re-flows the base act into a clean vertical sequence.
+
+   Why it was needed. On a 1440px desktop the acts sit BESIDE the monument and
+   the soft radial scrims fade out in empty sky. At 390px there is no beside:
+   every line of copy sits directly on the lit-window tower, the scrims' feather
+   lands inside the text, and the base act's five elements (eyebrow, live strip,
+   phase badge, tape, logo) pile into ~130px of a 784px screen. Read at arm's
+   length on a budget Android the page was not legible. This block fixes that at
+   the source instead of shouting with text-shadow.
+
+   HANDS OFF: the summit detonation. `.actSummit .actInner::before/::after` is
+   the payoff of the whole climb — the scrim rules below carry an explicit
+   `:not(.actSummit)` so the crown still blazes on a phone.
+   ============================================================================ */
+@media (max-width: 700px) {
+  /* ── 1. DIM THE MONUMENT ITSELF ──────────────────────────────────────────
+     The fixed veil over the canvas gains a flat floor across the WHOLE frame
+     on phones (the desktop version is transparent through the middle 44%). The
+     tower still reads as depth and the windows still glow — they just stop
+     competing with the type sitting on top of them. One extra gradient stop on
+     an element that is already composited: no new layer, no new paint cost. */
+  .ascVignette {
+    background:
+      radial-gradient(120% 92% at 50% 42%, rgba(8, 9, 13, 0.36) 0%, rgba(8, 9, 13, 0.48) 52%, rgba(8, 9, 13, 0.76) 94%),
+      linear-gradient(180deg, rgba(6, 7, 11, 0.94) 0%, rgba(8, 9, 13, 0.64) 10%, rgba(8, 9, 13, 0.34) 26%, rgba(8, 9, 13, 0.34) 74%, rgba(8, 9, 13, 0.64) 91%, rgba(6, 7, 11, 0.94) 100%);
+  }
+
+  /* ── 2. A REAL PLATE BEHIND EVERY ACT'S COPY ─────────────────────────────
+     Desktop: a 78%-wide radial at 80% opacity that is already transparent at
+     82% of the box — correct when the box has margins to fade into. Phone: the
+     box IS the screen, so the plate holds near-full strength across the copy
+     and only feathers past its edge. Summit excluded by construction. */
+  .act:not(.actSummit) .actInner::before {
+    inset: -9% -24%;
+    background: radial-gradient(
+      88% 84% at 50% 50%,
+      rgba(8, 9, 13, 0.93) 0%,
+      rgba(8, 9, 13, 0.88) 44%,
+      rgba(8, 9, 13, 0.62) 70%,
+      transparent 92%
+    );
+  }
+  /* the base's own plate — same treatment, and it now covers the logo too
+     (its box starts at the logo, not at the headline) */
+  .baseCopy::before {
+    inset: -12% -26% -20% -22%;
+    background: radial-gradient(
+      86% 82% at 42% 54%,
+      rgba(8, 9, 13, 0.94) 0%,
+      rgba(8, 9, 13, 0.88) 46%,
+      rgba(8, 9, 13, 0.6) 72%,
+      transparent 92%
+    );
+  }
+  /* the chapter stage and the (un-pinned) traverse panels sit on the tower on a
+     phone exactly like the acts do — same plate, same reason */
+  .chapStage::before {
+    inset: -4% -8%;
+    background: radial-gradient(
+      92% 86% at 46% 52%,
+      rgba(8, 9, 13, 0.93) 0%,
+      rgba(8, 9, 13, 0.86) 48%,
+      rgba(8, 9, 13, 0.58) 74%,
+      transparent 93%
+    );
+  }
+  /* The three feature panels already carry a solid 88% fill, so they read.
+     `.hLead` and `.hBoard` are deliberately frameless — on desktop they float
+     in sky, on a phone they float on lit windows. They get the plate, the
+     framed panels do not (a plate behind a panel is just a dirty edge). */
+  .hLead,
+  .hBoard {
+    isolation: isolate;
+  }
+  .hLead::before,
+  .hBoard::before {
+    content: '';
+    position: absolute;
+    inset: -6% -16%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      88% 84% at 50% 50%,
+      rgba(8, 9, 13, 0.92) 0%,
+      rgba(8, 9, 13, 0.86) 46%,
+      rgba(8, 9, 13, 0.58) 72%,
+      transparent 92%
+    );
+  }
+
+  /* ── 3. GOLD THAT READS AS LIGHT, NOT PAINT ──────────────────────────────
+     `.pp-gold-text` is a gradient FILL. Over a dark desktop frame it reads as
+     molten gold; over a bright lit-window tower at 390px its bottom stop
+     (--pp-gold-deep) turns muddy olive and "Le même instant." — the punchline
+     of altitude 01 — visibly disappears. The hero and the summit already carry
+     this exact fix; the remaining headlines get it here, on phones only, so the
+     approved desktop rendering is untouched. */
+  .actTitle :global(.pp-gold-text),
+  .hLeadTitle :global(.pp-gold-text) {
+    background: none !important;
+    -webkit-text-fill-color: #ffcb52;
+    color: #ffcb52 !important;
+    text-shadow: 0 0 26px rgba(255, 176, 32, 0.45), 0 2px 10px rgba(8, 9, 13, 0.9);
+  }
+  /* body copy over a busy backdrop needs a touch more weight than 15px muted */
+  .actSub,
+  .chapText,
+  .hLeadText,
+  .hPanelText {
+    color: #c8cbd6;
+    text-shadow: 0 1px 3px rgba(8, 9, 13, 0.95), 0 1px 18px rgba(8, 9, 13, 0.9);
+  }
+
+  /* ── 4. THE BASE ACT, RE-FLOWED AS A SEQUENCE ────────────────────────────
+     Before: eyebrow and the live strip fought for one baseline row, the strip
+     itself wrapped mid-way so "TOUR / EN LIGNE / DERNIER" and their values
+     drifted apart, the phase badge landed on a third line of its own, and the
+     tape ran straight into the logo. Five things, no order.
+     After, top to bottom, each on its own line:
+        ALTITUDE 00 · LA BASE
+        ● EN DIRECT ................................. [MISES OUVERTES]
+        TOUR #12   EN LIGNE 1   DERNIER 2.48×
+        ── the tape ──
+     Nothing is deleted — it is sequenced. */
+  .baseHead {
+    display: block;
+    padding-bottom: 10px;
+  }
+  .baseLive {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+    margin-top: 9px;
+    gap: 9px 10px;
+  }
+  /* row 1: the connection state, and the phase badge pushed to the far right */
+  .baseLive .stripLive {
+    order: 0;
+  }
+  .baseLive > :last-child {
+    order: 1;
+    margin-left: auto;
+  }
+  .baseLive .stripDiv {
+    display: none;
+  }
+  /* a zero-height flex item that is 100% wide forces the break — the three
+     stats always start row 2 together, they can never straddle it */
+  .baseLive::before {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  .baseLive .stripItem {
+    order: 3;
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 2px;
+  }
+  .baseLive .stripItem b {
+    font-size: 15px;
+  }
+  .baseLive .stripItem small {
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+  }
+  /* the tape is texture, not information — it steps back so it stops fighting
+     the logo directly under it, and gains real clearance */
+  .baseTape {
+    margin-top: 12px;
+  }
+  .baseTape .chip {
+    font-size: 11px;
+    padding: 2px 8px;
+    opacity: 0.5;
+  }
+  /* the ghost numeral is depth; at 34vw behind a crowded head it was noise */
+  .baseGhost {
+    font-size: clamp(104px, 28vw, 150px);
+    top: clamp(120px, 20vh, 190px);
+    -webkit-text-stroke-color: rgba(255, 202, 96, 0.07);
+  }
+  /* the two CTAs stack full-width and centred: one obvious primary action, one
+     obvious secondary — instead of a ragged wrap with a half-width orphan */
+  .baseCopy .ctas {
+    width: 100%;
+    gap: 9px;
+  }
+  .baseCopy .ctas > * {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  /* the secondary loses the --lg height so the whole base fits above the fold
+     with the climb cue still visible */
+  .baseCopy .ctas > :nth-child(2) {
+    --_h: 50px;
+    font-size: 15px;
+  }
+  .baseLede {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  /* the copy column and the elevator used to ABUT exactly (measured: copy right
+     edge 292px, ladder left edge 292px at 390) — now that the CTAs are
+     full-width that seam is a button edge kissing the altitude ticks. 10px of
+     real gutter, taken off the copy, not off the instrument. */
+  .baseCopy {
+    max-width: calc(100% - 92px);
+  }
+
+  /* ── 5. THE CHAPTER HEAD ─────────────────────────────────────────────────
+     "ALTITUDE 02 · LE PROTOCOLE" wraps to two lines at 390px and was sharing a
+     baseline row with the ENGAGEMENT / 01—03 meta, so the two interleaved. */
+  .chapHead {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding-bottom: 11px;
+  }
+  .chapMeta {
+    width: 100%;
+    justify-content: space-between;
+  }
+  /* the summit is (rightly) excluded from the plate above so the crown can
+     blaze — which leaves its dim closing link sitting raw on the detonation.
+     It is the only element there that needed lifting. */
+  .summitLink {
+    color: var(--pp-text-muted);
+    text-shadow: 0 1px 3px rgba(8, 9, 13, 0.95), 0 1px 16px rgba(8, 9, 13, 0.9);
+  }
+  /* with the meta spread edge-to-edge the lone "/" separator floats in the
+     middle of the row reading as a typo — it only ever made sense inline */
+  .chapMeta > i {
     display: none;
   }
 }

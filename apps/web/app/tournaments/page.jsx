@@ -496,16 +496,34 @@ export default function TournamentsPage() {
           </Reveal>
         </div>
 
+        {/* A monumental "0 FCFA au total" under "DISTRIBUÉ EN CAGNOTTES" is the
+            single most damaging number this page can print: it reads as a dead
+            product, not a young one. Before the first cagnotte is paid, state
+            the truth with a straight back instead of parading the zero. */}
         {stats && (
-          <Reveal as="aside" variant="up" delay={120} className={styles.headStat} aria-label="Total distribué en cagnottes">
-            <span className={styles.headStatKey}>Distribué en cagnottes</span>
-            <CountUp className={`${styles.headStatVal} pp-mono`} value={stats.prizes} duration={1500} format={formatNumber} />
-            <span className={styles.headStatUnit}>FCFA au total</span>
+          <Reveal as="aside" variant="up" delay={120} className={styles.headStat} aria-label="Cagnottes des tournois">
+            {stats.prizes > 0 ? (
+              <>
+                <span className={styles.headStatKey}>Distribué en cagnottes</span>
+                <CountUp className={`${styles.headStatVal} pp-mono`} value={stats.prizes} duration={1500} format={formatNumber} />
+                <span className={styles.headStatUnit}>FCFA au total</span>
+              </>
+            ) : (
+              <>
+                <span className={styles.headStatKey}>Cagnottes</span>
+                <span className={`${styles.headStatVal} ${styles.headStatWord} pp-mono`}>Saison 01</span>
+                <span className={styles.headStatUnit}>
+                  Le premier tournoi n’a pas encore été disputé — le montant distribué s’affichera ici,
+                  au franc près.
+                </span>
+              </>
+            )}
           </Reveal>
         )}
       </header>
 
-      {stats && (
+      {/* Four zeros in a row say "abandoned". One honest sentence says "new". */}
+      {stats && stats.totalTournaments > 0 ? (
         <Reveal as="div" variant="stagger" className={styles.stats}>
           <div className={styles.stat} style={{ '--i': 0 }}>
             <CountUp className={`${styles.statVal} pp-mono`} value={stats.totalTournaments} format={formatNumber} />
@@ -524,7 +542,13 @@ export default function TournamentsPage() {
             <span className={styles.statKey}>Ouverts maintenant</span>
           </div>
         </Reveal>
-      )}
+      ) : stats ? (
+        <Reveal as="p" variant="up" className={styles.statsNote}>
+          Aucun tournoi n’a encore été disputé. Le score, le classement et la cagnotte sont calculés
+          et affichés en direct dès le premier — et restent vérifiables tour par tour, comme le reste
+          du jeu.
+        </Reveal>
+      ) : null}
 
       <Reveal as="div" delay={80}>
         <Tabs items={TABS} value={tab} onChange={setTab} full ariaLabel="Sections des tournois" />

@@ -73,6 +73,20 @@
   text-transform: uppercase;
   color: var(--pp-text-dim);
 }
+/* the demo marker rides the label so it is never separated from the figure */
+.demoFlag {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--pp-font-mono);
+  font-style: normal;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--pp-crash);
+  text-transform: uppercase;
+}
+.band[data-demo] .bandValue {
+  opacity: 0.72;
+}
 .bandValue {
   font-family: var(--pp-font-mono);
   font-weight: 600;

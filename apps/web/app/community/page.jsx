@@ -345,9 +345,16 @@ export default function CommunityPage() {
       </header>
 
       {/* summary — asymmetric editorial band, one dominant number */}
-      <Reveal as="section" variant="up" className={styles.band} aria-label="Résumé communautaire">
+      {/* The demo dataset is honestly flagged in the hero, but a 7-figure gold
+          numeral travels further than a small badge — anyone screenshotting this
+          band would spread a number that is not real money. Mark the figure
+          itself, at the figure. */}
+      <Reveal as="section" variant="up" className={styles.band} data-demo={data.demo ? 'true' : undefined} aria-label="Résumé communautaire">
         <div className={styles.bandHero}>
-          <span className={styles.bandLabel}>Cagnotte communautaire active</span>
+          <span className={styles.bandLabel}>
+            Cagnotte communautaire active
+            {data.demo && <em className={styles.demoFlag}>exemple — pas de l’argent réel</em>}
+          </span>
           <CountUp as="span" className={styles.bandValue} value={summary.pooled} duration={1500} format={formatFCFA} />
         </div>
         <dl className={styles.bandStats}>

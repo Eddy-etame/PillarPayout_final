@@ -242,15 +242,28 @@ export default function Play() {
     return () => cancelAnimationFrame(id);
   }, [narrow, tab, scrollChatToEnd]);
 
+  // THE TRUST DIAL (see hooks/useGame.js). This page is the main action screen:
+  // if it paints dashes and zeros to someone arriving cold, the landing page's
+  // promise dies here. Three honest presentations, never a bare "—".
+  const live = g.link === 'live';
+  const waiting = g.link === 'connecting';
+  const offline = g.link === 'offline';
+
   const integrity =
     g.phase === 'running' ? Math.max(0, 100 - (g.multiplier - 1) * 14) : g.phase === 'crashed' ? 0 : 100;
   const integrityColor =
     integrity > 50 ? 'var(--pp-gold)' : integrity > 20 ? 'var(--pp-gold-deep)' : 'var(--pp-crash)';
   const potential = myBet && !myBet.cashedOut ? Math.floor(myBet.amount * g.multiplier) : 0;
   const roundWagered = g.roundPlayers.reduce((s, p) => s + p.amount, 0);
+  // No rounds seen yet → the honest answer is the published redistribution, not
+  // a dash. 90 % is a fact of the engine (1 − HOUSE_EDGE) and true before the
+  // first round of the night has even been dealt.
   const avgMult = g.history.length
     ? formatMultiplier(g.history.reduce((s, h) => s + h.crashPoint, 0) / g.history.length)
-    : '—';
+    : null;
+  const edgeRatio = Number.isFinite(g.houseEdge) ? g.houseEdge : 0.1;
+  const edgeText = `${String(Math.round(edgeRatio * 1000) / 10).replace('.', ',')} %`;
+  const rtpText = `${String(Math.round((1 - edgeRatio) * 1000) / 10).replace('.', ',')} %`;
 
   // Round to the market's decimal precision (0 for FCFA, 2 for € / R$).
   const roundAmt = useCallback((v) => {
@@ -460,7 +473,11 @@ export default function Play() {
   }, []);
 
   const action = useMemo(() => {
-    if (!g.connected) return { label: 'CONNEXION…', disabled: true, variant: 'ghost', loading: true };
+    // A spinner that never stops is the cruellest empty state there is. Once we
+    // know the room isn't answering, say it and offer the one useful action.
+    if (offline)
+      return { label: 'SALLE INJOIGNABLE — RÉESSAYER', disabled: false, variant: 'ghost', do: 'retry' };
+    if (!g.connected) return { label: 'CONNEXION À LA SALLE…', disabled: true, variant: 'ghost', loading: true };
     if (g.phase === 'betting') {
       if (myBet) return { label: 'MISE PLACÉE ✓', disabled: true, variant: 'ghost', extra: styles.actionPlaced };
       // Guest out of virtual credits → free demo top-up instead of a dead end.
@@ -481,13 +498,14 @@ export default function Play() {
       return { label: 'TROP TARD — TOUR SUIVANT', disabled: true, variant: 'ghost' };
     }
     return { label: 'TOUR TERMINÉ', disabled: true, variant: 'ghost' };
-  }, [g.connected, g.phase, myBet, amount, balance, potential, loc.minBet, money, isGuest, dc]);
+  }, [g.connected, offline, g.phase, myBet, amount, balance, potential, loc.minBet, money, isGuest, dc]);
 
   const onAction = () => {
     if (busy) return;
     if (action.do === 'bet') placeNow();
     else if (action.do === 'cash') cashOutNow();
     else if (action.do === 'refill') refillDemo();
+    else if (action.do === 'retry' && typeof window !== 'undefined') window.location.reload();
   };
   const sendChat = () => {
     if (chatText.trim()) {
@@ -496,14 +514,26 @@ export default function Play() {
     }
   };
 
-  const phase = PHASE[g.phase] || PHASE.idle;
+  // "CONNEXION" forever is a lie once we know the room isn't answering. Name it.
+  const phase =
+    g.phase === 'idle' && offline
+      ? { label: 'SALLE HORS LIGNE', tone: 'crash' }
+      : PHASE[g.phase] || PHASE.idle;
 
   // ---- Shared panel bodies -------------------------------------------------
   // Rendered stacked (desktop global view) OR inside the mobile tab fallback —
   // exactly one instance is mounted at a time, so refs (chatlogRef) never collide.
   const playersBody = (
     <ul className={styles.list}>
-      {g.roundPlayers.length === 0 && <li className={styles.empty}>aucune mise pour l’instant</li>}
+      {g.roundPlayers.length === 0 && (
+        <li className={styles.empty}>
+          {offline
+            ? 'Liste des joueurs indisponible — la salle ne répond pas.'
+            : g.phase === 'betting'
+              ? 'Les mises viennent d’ouvrir. Soyez le premier sur le pilier.'
+              : 'Personne n’est encore monté sur ce tour.'}
+        </li>
+      )}
       {g.roundPlayers.map((p, i) => (
         <li key={i} className={uid && p.userId === uid ? styles.me : ''}>
           <span className={styles.fu}>{p.username}</span>
@@ -521,7 +551,13 @@ export default function Play() {
 
   const feedBody = (
     <ul className={styles.list}>
-      {g.feed.length === 0 && <li className={styles.empty}>en attente…</li>}
+      {g.feed.length === 0 && (
+        <li className={styles.empty}>
+          {offline
+            ? 'Flux en direct interrompu — il reprend dès la reconnexion.'
+            : 'Chaque mise et chaque retrait de la salle apparaîtra ici, à la seconde.'}
+        </li>
+      )}
       {g.feed.map((f, i) => (
         <li key={i}>
           <span className={styles.fu}>{f.username}</span>
@@ -539,7 +575,13 @@ export default function Play() {
 
   const historyBody = (
     <div className={styles.histgrid}>
-      {g.history.length === 0 && <span className={styles.empty}>aucun tour joué</span>}
+      {g.history.length === 0 && (
+        <span className={styles.empty}>
+          {offline
+            ? 'Historique indisponible tant que la salle ne répond pas.'
+            : 'Salle fraîche : le premier pilier de la session s’affiche ici dès la fin du tour.'}
+        </span>
+      )}
       {g.history.map((h, i) => (
         <span key={i} className={`${styles.hchip} ${tierClass(h.crashPoint)}`}>
           {formatMultiplier(h.crashPoint)}
@@ -552,7 +594,11 @@ export default function Play() {
     <div className={styles.chat}>
       <div className={styles.chatlog} ref={chatlogRef}>
         {g.chat.length === 0 ? (
-          <div className={styles.empty}>Aucun message — dites quelque chose…</div>
+          <div className={styles.empty}>
+            {offline
+              ? 'Chat hors ligne — vos messages repartiront à la reconnexion.'
+              : 'Le chat est calme. Ouvrez le bal.'}
+          </div>
         ) : (
           g.chat.map((c, i) => (
             <div key={i} className={styles.msg}>
@@ -636,8 +682,23 @@ export default function Play() {
         </div>
 
         <div className={styles.topMid}>
+          {/* When the room is down the Badge beside this already says so — a
+              second "SALLE HORS LIGNE" here just doubles the bad news. Carry the
+              standing fact instead: the edge never moves, connected or not. */}
           <span className={styles.round}>
-            TOUR <b>#{g.roundId || '—'}</b>
+            {g.roundId ? (
+              <>
+                TOUR <b>#{g.roundId}</b>
+              </>
+            ) : offline ? (
+              <>
+                AVANTAGE MAISON <b>{edgeText}</b>
+              </>
+            ) : (
+              <>
+                TOUR <b className={styles.skelVal} aria-label="en attente du premier tour" />
+              </>
+            )}
           </span>
           <Badge tone={phase.tone} dot>
             {phase.label}
@@ -682,6 +743,28 @@ export default function Play() {
           </div>
         </div>
       </header>
+
+      {/* ---- Link banner ----
+             The one thing a cold visitor deserves when the table is silent: a
+             plain statement of what is happening, what is unaffected, and a
+             button. Never a screen of dashes with "HORS LIGNE" in a corner. */}
+      {offline && (
+        <div className={styles.linkBanner} role="status">
+          <span className={styles.linkDot} aria-hidden="true" />
+          <p>
+            <b>La table ne répond pas.</b> Nous nous reconnectons automatiquement. Votre solde et
+            vos mises sont intacts — et l’équité ne dépend d’aucune connexion : {edgeText} d’avantage
+            maison, chaque tour scellé en SHA-256 avant la première mise.
+          </p>
+          <button
+            type="button"
+            className={styles.linkRetry}
+            onClick={() => typeof window !== 'undefined' && window.location.reload()}
+          >
+            Réessayer
+          </button>
+        </div>
+      )}
 
       {/* ---- Board ---- */}
       <div className={styles.board}>
@@ -844,7 +927,11 @@ export default function Play() {
                 {g.phase === 'betting' && <span className={styles.subBetting}>PLACEZ VOTRE MISE</span>}
                 {g.phase === 'running' && <span className={styles.subRunning}>↑ ÇA MONTE — ENCAISSEZ AVANT LA CHUTE</span>}
                 {g.phase === 'crashed' && <span className={styles.subCrashed}>LA TOUR S'EST EFFONDRÉE</span>}
-                {g.phase === 'idle' && <span className={styles.subIdle}>CONNEXION…</span>}
+                {g.phase === 'idle' && (
+                  <span className={styles.subIdle}>
+                    {offline ? 'SALLE INJOIGNABLE — NOUVELLE TENTATIVE…' : 'CONNEXION À LA SALLE…'}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -867,22 +954,83 @@ export default function Play() {
             </div>
           </div>
 
+          {/* The results tape. Real crash points only — never a canned strip.
+              With none yet it holds its shape as a skeleton (connecting) or
+              states plainly why it is empty (offline / fresh room). */}
           <div className={styles.histbar}>
-            {g.history.slice(0, 20).map((h, i) => (
-              <span key={i} className={`${styles.hchip} ${tierClass(h.crashPoint)}`}>
-                {formatMultiplier(h.crashPoint)}
+            {g.history.length > 0 ? (
+              g.history.slice(0, 20).map((h, i) => (
+                <span key={i} className={`${styles.hchip} ${tierClass(h.crashPoint)}`}>
+                  {formatMultiplier(h.crashPoint)}
+                </span>
+              ))
+            ) : offline ? (
+              <span className={styles.histNote}>
+                Historique indisponible tant que la salle ne répond pas — il revient intact à la
+                reconnexion, chaque tour restant vérifiable.
               </span>
-            ))}
+            ) : waiting ? (
+              [40, 52, 46, 58, 44, 50, 62, 46].map((w, i) => (
+                <span key={i} className={styles.hchipSkel} style={{ width: w }} aria-hidden="true" />
+              ))
+            ) : (
+              <span className={styles.histNote}>
+                Salle fraîche : le premier pilier de la session s’affiche ici dès la fin du tour.
+              </span>
+            )}
           </div>
         </section>
 
         {/* RIGHT — social rail. Desktop = everything at once; mobile = tabs. */}
         <aside className={`${styles.panel} ${styles.rail}`}>
+          {/* THE STATS RAIL. Live figures only while the socket vouches for
+              them; while it doesn't, published constants that are true with or
+              without a connection. A "0" that means "we don't know" is a lie,
+              and a "—" is worse — it reads as a broken build. */}
           <div className={styles.stats}>
-            <StatTile label="En ligne" value={formatNumber(g.connectedPlayers)} tone="plain" />
-            <StatTile label="Ce tour" value={formatNumber(g.roundPlayers.length)} tone="plain" />
-            <StatTile label="Misé" value={formatAmount(roundWagered, loc)} sub={loc.symbol} tone="gold" />
-            <StatTile label="Moy ×" value={avgMult} tone="plain" />
+            {live ? (
+              <>
+                <StatTile
+                  label="En ligne"
+                  value={formatNumber(g.connectedPlayers)}
+                  sub={g.connectedPlayers > 1 ? 'sur la table' : 'vous, pour l’instant'}
+                  tone="plain"
+                />
+                <StatTile
+                  label="Ce tour"
+                  value={formatNumber(g.roundPlayers.length)}
+                  sub={g.roundPlayers.length > 0 ? 'joueurs engagés' : 'personne encore'}
+                  tone="plain"
+                />
+                {/* A zero here is TRUE — the round really has no stake yet. Give
+                    it a sub-line that invites instead of one that indicts. */}
+                <StatTile
+                  label="Misé"
+                  value={roundWagered > 0 ? formatAmount(roundWagered, loc) : '0'}
+                  sub={roundWagered > 0 ? loc.symbol : 'soyez le premier'}
+                  tone="gold"
+                />
+                <StatTile
+                  label={avgMult ? 'Moy ×' : 'Redistribué'}
+                  value={avgMult || rtpText}
+                  sub={avgMult ? `${g.history.length} tours` : 'RTP publié'}
+                  tone="plain"
+                />
+              </>
+            ) : (
+              <>
+                <StatTile
+                  label="Salle"
+                  value={waiting ? 'Connexion' : 'Hors ligne'}
+                  sub={waiting ? 'quelques secondes' : 'nouvelle tentative…'}
+                  tone="plain"
+                  className={styles.statWord}
+                />
+                <StatTile label="Avantage" value={edgeText} sub="maison, publié" tone="gold" />
+                <StatTile label="Redistribué" value={rtpText} sub="RTP publié" tone="plain" />
+                <StatTile label="Équité" value="SHA-256" sub="scellé par tour" tone="plain" />
+              </>
+            )}
           </div>
 
           {narrow ? (
@@ -902,7 +1050,9 @@ export default function Play() {
               <section className={styles.stackPanel}>
                 <header className={styles.stackHead}>
                   <span>Joueurs · ce tour</span>
-                  <b className={styles.stackCount}>{formatNumber(g.roundPlayers.length)}</b>
+                  <b className={styles.stackCount}>
+                    {live ? formatNumber(g.roundPlayers.length) : waiting ? 'connexion…' : 'hors ligne'}
+                  </b>
                 </header>
                 <div className={styles.stackBody}>{playersBody}</div>
               </section>
@@ -910,7 +1060,9 @@ export default function Play() {
               <section className={styles.stackPanel}>
                 <header className={styles.stackHead}>
                   <span>Direct</span>
-                  <b className={`${styles.stackCount} ${styles.stackCountLive}`}>en direct</b>
+                  <b className={`${styles.stackCount} ${live ? styles.stackCountLive : ''}`}>
+                    {live ? 'en direct' : waiting ? 'connexion…' : 'hors ligne'}
+                  </b>
                 </header>
                 <div className={styles.stackBody}>{feedBody}</div>
               </section>
@@ -918,7 +1070,9 @@ export default function Play() {
               <section className={`${styles.stackPanel} ${styles.stackChatPanel}`}>
                 <header className={styles.stackHead}>
                   <span>Chat</span>
-                  <b className={styles.stackCount}>{formatNumber(g.connectedPlayers)}</b>
+                  <b className={styles.stackCount}>
+                    {live ? formatNumber(g.connectedPlayers) : waiting ? 'connexion…' : 'hors ligne'}
+                  </b>
                 </header>
                 {chatBody}
               </section>
@@ -944,11 +1098,17 @@ export default function Play() {
         </p>
         <div className={styles.fairRow}>
           <span className={styles.fairKey}>Tour</span>
-          <span className={styles.fairVal}>#{g.roundId || '—'}</span>
+          <span className={`${styles.fairVal} ${g.roundId ? '' : styles.fairValDim}`}>
+            {g.roundId ? `#${g.roundId}` : 'à l’ouverture du prochain tour'}
+          </span>
         </div>
         <div className={styles.fairRow}>
           <span className={styles.fairKey}>Hash engagé (avant le tour)</span>
-          <span className={`${styles.fairVal} ${styles.fairValGold}`}>{g.serverSeedHash || '—'}</span>
+          <span
+            className={`${styles.fairVal} ${g.serverSeedHash ? styles.fairValGold : styles.fairValDim}`}
+          >
+            {g.serverSeedHash || 'Publié avant la première mise'}
+          </span>
         </div>
         <div className={styles.fairRow}>
           <span className={styles.fairKey}>Graine révélée (après le crash)</span>

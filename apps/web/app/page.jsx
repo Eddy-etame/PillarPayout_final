@@ -65,8 +65,21 @@ const PHASES = {
   crashed: { label: 'EFFONDRÉ', tone: 'crash' },
 };
 
-// Shown before the socket delivers real history, so the marquee is never empty.
-const FALLBACK_HISTORY = [2.34, 1.08, 5.61, 1.42, 3.07, 1.88, 12.4, 1.02, 2.48, 1.66, 4.12, 1.21];
+// The tape's skeleton width when there is no real history yet. Twelve blanks
+// keep the marquee's rhythm without inventing twelve crash points that never
+// happened — a fake result strip is the one thing worse than an empty one.
+const TAPE_SKELETON = [58, 52, 64, 50, 60, 54, 68, 50, 56, 62, 52, 66];
+
+// The published constant of the engine (apps/game-server/src/config.js →
+// HOUSE_EDGE, default 0.10). The socket echoes it back in `hello`, but it is a
+// FACT, not a reading: it renders on first paint, offline, and in SSR HTML.
+const PUBLISHED_HOUSE_EDGE = 0.1;
+
+// 10 → "10", 9.5 → "9,5". French decimal comma, no trailing ",0".
+const formatPct = (n) => {
+  const v = Math.round(Number(n) * 10) / 10;
+  return (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace('.', ',');
+};
 
 // ── THE ALTITUDES ────────────────────────────────────────────────────────────
 // Every floor the camera flies through, bottom → top. The hero renders this as
@@ -579,24 +592,40 @@ export default function Home() {
   };
 
   // --- derived live values -------------------------------------------------
-  const history =
-    g.history && g.history.length ? g.history.map((h) => h.crashPoint) : FALLBACK_HISTORY;
-  const last = history[0];
+  // THE RULE ON THIS PAGE: a number is either REAL or it is not shown as a
+  // number at all. No em dashes, no zeros standing in for "we don't know yet".
+  // `link` gives us three honest presentations instead of one broken one.
+  const live = g.link === 'live';
+  const waiting = g.link === 'connecting'; // skeleton, not a dash
+  const offline = g.link === 'offline';    // words, not a dash
+
+  const realHistory = g.history && g.history.length ? g.history.map((h) => h.crashPoint) : null;
+  const last = realHistory ? realHistory[0] : null;
   const phase = PHASES[g.phase] || PHASES.idle;
-  const online = g.connected ? formatNumber(g.connectedPlayers) : '—';
-  const round = g.roundId ? `#${g.roundId}` : '—';
-  const edgePct = Number.isFinite(g.houseEdge) ? +(g.houseEdge * 100).toFixed(1) : null;
-  const avg =
-    g.history && g.history.length
-      ? g.history.reduce((s, h) => s + h.crashPoint, 0) / g.history.length
-      : null;
+  const online = live ? formatNumber(g.connectedPlayers) : null;
+  const round = g.roundId ? `#${g.roundId}` : null;
+
+  // The house edge is NOT a live reading. It is a published constant of the
+  // engine (HOUSE_EDGE, 0.10) that the server merely echoes — so it renders as
+  // plain text on first paint, before any socket, and never animates from a
+  // dash. This is the single cheapest credibility line on the page.
+  const edgeRatio = Number.isFinite(g.houseEdge) ? g.houseEdge : PUBLISHED_HOUSE_EDGE;
+  const edgeText = `${formatPct(edgeRatio * 100)} %`;
+  const rtpText = `${formatPct((1 - edgeRatio) * 100)} %`;
+
+  const avg = realHistory ? realHistory.reduce((s, m) => s + m, 0) / realHistory.length : null;
   const seedShort = g.serverSeedHash ? `${g.serverSeedHash.slice(0, 14)}…` : null;
 
-  // duplicated once for a seamless marquee loop
-  const marquee = [...history, ...history];
+  // The tape only ever carries REAL crash points. With none in hand it runs as
+  // a skeleton (rhythm kept, no invented results) — inventing 12 plausible
+  // multipliers would be fabricating a game history that never happened.
+  const marquee = realHistory ? [...realHistory, ...realHistory] : null;
 
   const installCard = (
-    <div className={styles.installCard}>
+    // The grounded footer makes the SAME offer, in full. The floating bar must
+    // never argue with it — the guard slides the bar away while this card is in
+    // the bottom strip. See components/InstallPrompt.jsx.
+    <div className={styles.installCard} data-install-guard>
       <div className={styles.installLeft}>
         <span className={styles.installIcon}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -768,40 +797,77 @@ export default function Home() {
             {/* the datum line — chapter grammar, established at altitude zero */}
             <div className={styles.baseHead}>
               <span className={`pp-eyebrow ${styles.actAlt}`}>ALTITUDE 00 · LA BASE</span>
-              <div className={styles.baseLive} aria-label="État de la salle en direct">
+              {/* THE LIVE STRIP. Three presentations, never a dash:
+                    live      → the room's real round / heads / last crash
+                    connecting→ the same instrument, shimmering (a skeleton
+                                reads as "loading", a "—" reads as "broken")
+                    offline   → one honest sentence that says what is wrong and
+                                what is still true, instead of "HORS LIGHNE"
+                                sitting next to three blanks. */}
+              <div className={styles.baseLive} data-link={g.link} aria-label="État de la salle en direct">
                 <span className={styles.stripLive}>
-                  <span className={styles.stripDot} data-on={g.connected ? 'true' : 'false'} />
-                  {g.connected ? 'EN DIRECT' : 'HORS LIGNE'}
+                  <span className={styles.stripDot} data-on={live ? 'true' : 'false'} data-link={g.link} />
+                  {live ? 'EN DIRECT' : waiting ? 'CONNEXION…' : 'SALLE HORS LIGNE'}
                 </span>
                 <span className={styles.stripDiv} aria-hidden="true" />
-                <span className={styles.stripItem}>
-                  <small>Tour</small>
-                  <b>{round}</b>
-                </span>
-                <span className={styles.stripItem}>
-                  <small>En ligne</small>
-                  <b className={styles.stripGold}>{online}</b>
-                </span>
-                <span className={styles.stripItem}>
-                  <small>Dernier</small>
-                  <b className={styles.stripLast} data-tier={multiplierTier(last)}>
-                    {formatMultiplier(last)}
-                  </b>
-                </span>
-                <Badge tone={phase.tone} dot>
-                  {phase.label}
-                </Badge>
+
+                {offline ? (
+                  <span className={styles.stripNote}>
+                    La table ne répond pas — nous nous reconnectons. L’équité, elle, ne dépend
+                    d’aucune connexion : <b>{edgeText}</b> d’avantage maison, chaque tour scellé
+                    en SHA-256 avant la première mise.
+                  </span>
+                ) : (
+                  <>
+                    <span className={styles.stripItem}>
+                      <small>Tour</small>
+                      {round ? <b>{round}</b> : <b className={styles.skelVal} aria-label="en attente" />}
+                    </span>
+                    <span className={styles.stripItem}>
+                      <small>En ligne</small>
+                      {online ? (
+                        <b className={styles.stripGold}>{online}</b>
+                      ) : (
+                        <b className={styles.skelVal} aria-label="en attente" />
+                      )}
+                    </span>
+                    <span className={styles.stripItem}>
+                      <small>Dernier</small>
+                      {last != null ? (
+                        <b className={styles.stripLast} data-tier={multiplierTier(last)}>
+                          {formatMultiplier(last)}
+                        </b>
+                      ) : (
+                        <b className={styles.skelVal} aria-label="en attente" />
+                      )}
+                    </span>
+                    <Badge tone={phase.tone} dot>
+                      {phase.label}
+                    </Badge>
+                  </>
+                )}
               </div>
             </div>
 
-            {/* the tape — the room's pulse running across the datum */}
-            <div className={styles.baseTape} aria-label="Multiplicateurs récents">
+            {/* the tape — the room's pulse running across the datum. Real crash
+                points only; with none in hand it runs as a skeleton so the
+                datum still has a heartbeat and nobody is shown a result that
+                never happened. */}
+            <div
+              className={styles.baseTape}
+              data-skeleton={marquee ? undefined : 'true'}
+              aria-label={marquee ? 'Multiplicateurs récents' : 'Historique en attente de la salle'}
+            >
               <div className={styles.tickerTrack}>
-                {marquee.map((m, i) => (
-                  <span key={i} className={styles.chip} data-tier={multiplierTier(m)}>
-                    {formatMultiplier(m)}
-                  </span>
-                ))}
+                {marquee
+                  ? marquee.map((m, i) => (
+                      <span key={i} className={styles.chip} data-tier={multiplierTier(m)}>
+                        {formatMultiplier(m)}
+                      </span>
+                    ))
+                  : [...TAPE_SKELETON, ...TAPE_SKELETON].map((w, i) => (
+                      <span key={i} className={styles.chipSkel} style={{ width: w }} aria-hidden="true" />
+                    ))}
               </div>
             </div>
 
@@ -878,6 +944,10 @@ export default function Home() {
               href="#temps-reel"
               ref={cueRef}
               className={styles.climbCue}
+              // The single most important pixel on the base screen. It is not a
+              // .pp-btn, so it opts into the install bar's collision guard by
+              // hand — see components/InstallPrompt.jsx.
+              data-install-guard
               aria-label="Monter vers l’altitude 01, temps réel"
             >
               <span className={styles.climbRail} aria-hidden="true">
@@ -913,20 +983,45 @@ export default function Home() {
             <p className={`${styles.actSub} ${styles.en}`} style={{ '--d': 0.2 }}>
               Chaque joueur voit le pilier monter à la milliseconde près, diffusé par WebSocket.
               Pas de rediffusion, pas de décalage — la même vérité, au même moment, pour toute la
-              salle. La tour derrière vous est en train de jouer, maintenant.
+              salle.{' '}
+              {live
+                ? 'La tour derrière vous est en train de jouer, maintenant.'
+                : 'Ouvrez la table : vous rejoignez le tour déjà en cours, jamais une rediffusion.'}
             </p>
+            {/* Live proof when the room answers; two facts that are true with or
+                without a socket when it doesn't. Never a dash under a label. */}
             <div className={`${styles.actProof} ${styles.en}`} style={{ '--d': 0.3 }}>
-              <span className={styles.proofStat}>
-                <b className={styles.stripGold}>{online}</b>
-                <small>joueurs en ligne</small>
-              </span>
-              <span className={styles.proofStat}>
-                <b>{round}</b>
-                <small>tour en cours</small>
-              </span>
-              <span className={styles.proofStat}>
-                <Badge tone={phase.tone} dot>{phase.label}</Badge>
-              </span>
+              {live ? (
+                <>
+                  <span className={styles.proofStat}>
+                    <b className={styles.stripGold}>{online}</b>
+                    <small>joueurs en ligne</small>
+                  </span>
+                  <span className={styles.proofStat}>
+                    <b>{round}</b>
+                    <small>tour en cours</small>
+                  </span>
+                  <span className={styles.proofStat}>
+                    <Badge tone={phase.tone} dot>{phase.label}</Badge>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.proofStat}>
+                    <b className={styles.stripGold}>1</b>
+                    <small>salle unique, pour tout le monde</small>
+                  </span>
+                  <span className={styles.proofStat}>
+                    <b>SHA-256</b>
+                    <small>scellé avant chaque mise</small>
+                  </span>
+                  <span className={styles.proofStat}>
+                    <Badge tone={waiting ? 'gold' : 'plain'} dot>
+                      {waiting ? 'CONNEXION À LA SALLE…' : 'CHIFFRES EN DIRECT INDISPONIBLES'}
+                    </Badge>
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -999,19 +1094,29 @@ export default function Home() {
 
             <div className={`${styles.verifier} ${styles.en}`} style={{ '--d': 0.3 }}>
               <div className={styles.verifierHead}>
-                <span className={styles.verifierDot} data-on={g.connected ? 'true' : 'false'} />
-                <span>Graine engagée · tour {round}</span>
+                <span className={styles.verifierDot} data-on={live ? 'true' : 'false'} />
+                <span>{round ? `Graine engagée · tour ${round}` : 'Graine engagée · chaque tour, avant la 1re mise'}</span>
               </div>
-              <code className={styles.verifierHash}>{seedShort || 'commit SHA-256 en attente…'}</code>
+              <code className={styles.verifierHash} data-pending={seedShort ? undefined : 'true'}>
+                {seedShort ||
+                  (offline
+                    ? 'Engagement publié à l’ouverture de chaque tour'
+                    : 'Commit SHA-256 en attente…')}
+              </code>
+              {/* PUBLISHED FACTS, not readings. The edge and the redistribution
+                  are constants of the engine, so they are plain text — they
+                  render in the SSR HTML, before any socket, on any device. The
+                  scroll count-up used to own this node and left it at "—" (and
+                  at 0.0% once you scrolled past): a published number that reads
+                  as blank is worse than no number at all. */}
               <div className={styles.verifierFacts}>
                 <span>
                   <small>Avantage maison</small>
-                  {/* text is owned by the scroll engine — see settleCounts() */}
-                  <b className={styles.factGold} data-countup={edgePct ?? ''} data-fmt="pct1">—</b>
+                  <b className={styles.factGold}>{edgeText}</b>
                 </span>
                 <span>
-                  <small>Multiplicateur moyen</small>
-                  <b data-countup={avg ?? ''} data-fmt="mult">—</b>
+                  <small>{avg ? 'Multiplicateur moyen' : 'Redistribution joueurs'}</small>
+                  <b>{avg ? formatMultiplier(avg) : rtpText}</b>
                 </span>
                 <span>
                   <small>Engagement</small>
@@ -1056,23 +1161,43 @@ export default function Home() {
                 ) : p.kind === 'board' ? (
                   <article key="board" className={`${styles.hPanel} ${styles.hBoard}`} style={{ '--i': i }}>
                     <span className={`pp-eyebrow ${styles.actAlt}`}>LA SALLE, EN CHIFFRES</span>
+                    {/* Two published constants that are ALWAYS true (rendered as
+                        plain text — a scroll-driven count-up rests at 0 outside
+                        its range, which turned "10 %" into "0,0 %" and "—"),
+                        then two live figures that only appear when the socket
+                        can actually vouch for them. Nothing here is invented and
+                        nothing here is blank. */}
                     <div className={styles.hBoardGrid}>
                       <span>
-                        <b data-countup={edgePct ?? ''} data-fmt="pct1">—</b>
+                        <b>{edgeText}</b>
                         <small>avantage maison publié</small>
                       </span>
                       <span>
-                        <b data-countup={avg ?? ''} data-fmt="mult">—</b>
-                        <small>multiplicateur moyen</small>
+                        <b>{rtpText}</b>
+                        <small>redistribué aux joueurs</small>
                       </span>
-                      <span>
-                        <b data-countup={history.length} data-fmt="int">—</b>
-                        <small>tours observés</small>
-                      </span>
-                      <span>
-                        <b data-countup={g.connected ? g.connectedPlayers || 0 : ''} data-fmt="int">—</b>
-                        <small>joueurs en ligne</small>
-                      </span>
+                      {live && realHistory ? (
+                        <span>
+                          <b>{formatNumber(realHistory.length)}</b>
+                          <small>tours observés à l’instant</small>
+                        </span>
+                      ) : (
+                        <span>
+                          <b>SHA-256</b>
+                          <small>engagement avant chaque tour</small>
+                        </span>
+                      )}
+                      {live ? (
+                        <span>
+                          <b>{formatNumber(g.connectedPlayers)}</b>
+                          <small>joueurs en ligne</small>
+                        </span>
+                      ) : (
+                        <span>
+                          <b>1</b>
+                          <small>salle unique, un seul tour</small>
+                        </span>
+                      )}
                     </div>
                     <Link href="/play" className={`pp-btn pp-btn--gold ${styles.hBoardCta}`}>
                       ENTRER →
@@ -1109,12 +1234,21 @@ export default function Home() {
               Chat en direct, flux des mises et des retraits. Le sang-froid des autres devient
               votre repère — et votre avertissement. Vous montez ensemble ; vous tombez seul.
             </p>
+            {/* Real piliers only. With none in hand, say what the row will hold
+                rather than parading eight invented crash points. */}
             <div className={`${styles.communityChips} ${styles.en}`} style={{ '--d': 0.3 }} aria-label="Derniers piliers">
-              {history.slice(0, 8).map((m, i) => (
-                <span key={i} className={styles.chip} data-tier={multiplierTier(m)}>
-                  {formatMultiplier(m)}
+              {realHistory ? (
+                realHistory.slice(0, 8).map((m, i) => (
+                  <span key={i} className={styles.chip} data-tier={multiplierTier(m)}>
+                    {formatMultiplier(m)}
+                  </span>
+                ))
+              ) : (
+                <span className={styles.chipsNote}>
+                  Les huit derniers piliers de la salle s’affichent ici, en direct, dès que la table
+                  répond — et intégralement sur la table de jeu.
                 </span>
-              ))}
+              )}
             </div>
           </div>
         </section>

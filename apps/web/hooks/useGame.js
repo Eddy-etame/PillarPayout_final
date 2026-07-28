@@ -3,8 +3,19 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { getSocket, getClientSeed } from '@/lib/socket';
 import { reportSignal } from '@/lib/fingerprint';
 
+// How long we call it "connexion…" before we call it what it is. A cold Render
+// dyno answers in ~3-5s; past this the honest word is "hors ligne", not a dash.
+const OFFLINE_AFTER_MS = 7000;
+
 const initial = {
   connected: false,
+  // THE TRUST DIAL. Three states, never a fourth:
+  //   'connecting' → first paint / reconnecting. UI shows a skeleton, never a dash.
+  //   'live'       → the socket is up. Every number on screen is real.
+  //   'offline'    → the room did not answer. UI says so plainly, in words.
+  // A bare "—" is a bug: it reads as "this product is broken" to a first-time
+  // visitor who has no way to know a WebSocket exists.
+  link: 'connecting',
   phase: 'idle', // idle | betting | running | crashed
   multiplier: 1,
   roundId: 0,
@@ -33,8 +44,11 @@ export function useGame() {
     socketRef.current = s;
     const patch = (p) => setState((prev) => ({ ...prev, ...(typeof p === 'function' ? p(prev) : p) }));
 
-    const onConnect = () => patch({ connected: true });
-    const onDisconnect = () => patch({ connected: false });
+    const onConnect = () => patch({ connected: true, link: 'live' });
+    // A drop is never "connecting": we already know the room exists and stopped
+    // answering. Say so, and let socket.io reconnect underneath.
+    const onDisconnect = () => patch({ connected: false, link: 'offline' });
+    const onConnectError = () => patch((prev) => (prev.connected ? {} : { link: 'offline' }));
     const onStats = (d) => patch({ connectedPlayers: d.players ?? 0 });
     const onHello = (d) =>
       patch((prev) => ({
@@ -88,7 +102,15 @@ export function useGame() {
       }));
     const onChat = (d) => patch((prev) => ({ chat: [...prev.chat, d].slice(-60) }));
 
+    // Belt and braces: some failure modes (a proxy that swallows the upgrade)
+    // never fire connect_error, they just hang. Time-box the optimism.
+    const offlineTimer = setTimeout(
+      () => patch((prev) => (prev.connected ? {} : { link: 'offline' })),
+      OFFLINE_AFTER_MS
+    );
+
     s.on('connect', onConnect);
+    s.on('connect_error', onConnectError);
     s.on('disconnect', onDisconnect);
     s.on('stats', onStats);
     s.on('hello', onHello);
@@ -102,7 +124,9 @@ export function useGame() {
     if (s.connected) onConnect();
 
     return () => {
+      clearTimeout(offlineTimer);
       s.off('connect', onConnect);
+      s.off('connect_error', onConnectError);
       s.off('disconnect', onDisconnect);
       s.off('stats', onStats);
       s.off('hello', onHello);
