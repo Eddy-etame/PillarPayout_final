@@ -9,13 +9,13 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
-    "start-dev": "./start-development.bat",
-    "start-prod": "./deploy-production.bat",
-    "backend": "cd Step2_Backend_Development && npm start",
-    "frontend": "cd Step3_Frontend_Development && npm start"
+    "build": "npm run build -w apps/web",
+    "start": "node apps/web/server.mjs",
+    "dev": "node apps/web/server.mjs",
+    "test": "node --test packages/engine/test/*.js && node --test apps/game-server/test/*.js"
   },
   "keywords": [
     "gaming",
