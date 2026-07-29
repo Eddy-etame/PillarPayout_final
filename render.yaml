@@ -38,6 +38,26 @@ services:
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
-      # Payments (MoMo / Orange) — leave blank for mock mode
+      # Socket.IO handshake allowlist. EXACT match on the browser Origin — a
+      # stale value serves the page and kills every socket. Set it to the same
+      # origin as NEXT_PUBLIC_SITE_URL (both, comma-separated, if www resolves).
+      - key: CORS_ORIGIN
+        sync: false
+      # ---------------------------------------------------------------------
+      # PAYMENTS — demo posture. `mock` means no real funds move and
+      # /api/payments/* answers 503 rather than inventing money.
+      #
+      # GO-LIVE (see DEPLOY.md Part II — add these in the dashboard, in order):
+      #   PAYMENTS_RAIL=intouch          the MINAT-mandated aggregator
+      #   INTOUCH_* (merchant pack)      + INTOUCH_CONTRACT_VERIFIED=1
+      #   PAYMENTS_CALLBACK_SECRET / PAYMENTS_CALLBACK_URL
+      #   KYC_REQUIRED=1                 identity gate on withdrawals
+      #   HOUSE_FLOAT=<bankroll>         drives max bet + round exposure
+      #   MINAT_LICENCE_REF=<ref>        the authorization, inputed
+      #   PAYMENTS_MODE=live             LAST — the boot preflight enforces
+      #                                  every row above before it will start
+      # ---------------------------------------------------------------------
       - key: PAYMENTS_MODE
         value: mock
+      - key: KYC_REQUIRED
+        value: "0"

@@ -72,7 +72,7 @@ export async function POST(request) {
       gateway: provider.gateway,
       phone,
       status: 'pending',
-      metadata: { source: 'web_recharge', mode: provider.mode },
+      metadata: { source: 'web_recharge', mode: provider.mode, rail: provider.rail },
     })
     .select('id, status, amount')
     .single();
@@ -94,7 +94,7 @@ export async function POST(request) {
     .from('payment_transactions')
     .update({
       gateway_transaction_id: result.providerRef || null,
-      metadata: { source: 'web_recharge', mode: provider.mode, providerRef: result.providerRef || null, providerMessage: result.message || null },
+      metadata: { source: 'web_recharge', mode: provider.mode, rail: provider.rail, providerRef: result.providerRef || null, providerMessage: result.message || null },
     })
     .eq('id', txId);
 

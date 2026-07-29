@@ -111,15 +111,21 @@ export const config = {
   //   what a player lets themselves imagine winning. So exposure is bounded
   //   here, quietly, instead of there, loudly.
   //
-  //   Sized at 1% of the bankroll so the round ceiling (50% of it) is ~50x a
-  //   maximum stake and therefore almost never binds in real play: a player can
-  //   chase the full 10 000x on the tower and still be paid. The failure this
-  //   avoids is the one that actually kills operators — a real winner who
-  //   cannot be paid, posted to a WhatsApp group. Both numbers ride HOUSE_FLOAT,
-  //   so raising the treasury lifts stakes and ceiling together, in proportion.
+  //   Set to 5% of the bankroll — 5 000 FCFA at the current 100 000 float — on
+  //   the owner's call, because a 1 000 ceiling feels like a toy and the product
+  //   has to look like somewhere real money is played.
+  //
+  //   Know the arithmetic this buys: the round ceiling (50% of float) is only
+  //   10x a maximum stake, so a max-stake player who rides to 10x meets the cap,
+  //   and a round reaches 10x roughly 9% of the time. In other words, at this
+  //   float, 5 000 stakes WILL produce capped winners. The fix is not a smaller
+  //   dream, it is a bigger treasury: for a 5 000 stake to run uncapped to 100x
+  //   the house needs ~500 000 of exposure, i.e. a float near 1 000 000 FCFA.
+  //   That is the number the raise has to clear before big stakes are safe.
+  //   Both limits ride HOUSE_FLOAT, so the day it grows, they grow with it.
   maxBet: num(
     process.env.MAX_BET,
-    Math.round(num(process.env.HOUSE_FLOAT, 100000) * num(process.env.MAX_BET_PCT, 0.01))
+    Math.round(num(process.env.HOUSE_FLOAT, 100000) * num(process.env.MAX_BET_PCT, 0.05))
   ),
 
   bettingMs: num(process.env.BETTING_MS, 6000),

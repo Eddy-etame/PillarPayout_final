@@ -1,0 +1,242 @@
+/* Vérification d'identité — la seule page de friction du produit.
+   MOBILE D'ABORD (Android d'entrée de gamme, 390 px), puis élargie. Même
+   langage éditorial que /profile et /profile/ambassador : sections numérotées,
+   filets fins chauds, l'or comme source de lumière — jamais de cartes de
+   casino empilées. Le formulaire est en UNE colonne à toutes les tailles :
+   remplir une pièce d'identité en deux colonnes fait sauter des champs. */
+
+.page {
+  padding-block: clamp(24px, 5vw, 76px);
+  animation: rise 0.55s var(--pp-ease) both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page { animation: none; }
+}
+
+.center { display: grid; place-items: center; min-height: 46vh; }
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(40px, 7vw, 88px);
+  max-width: 780px;
+}
+
+/* --- 00 · Masthead ------------------------------------------------------ */
+.masthead {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: clamp(22px, 4vw, 40px);
+  border-bottom: 1px solid var(--pp-hair);
+}
+.back {
+  align-self: flex-start;
+  font-family: var(--pp-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--pp-text-dim);
+  text-decoration: none;
+  padding: 6px 0;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  transition: color var(--pp-fast) var(--pp-ease);
+}
+.back:hover { color: var(--pp-text); }
+
+.h1 {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(32px, 9vw, 66px);
+  letter-spacing: -0.035em;
+  line-height: 0.94;
+  color: var(--pp-text);
+}
+.h1 em {
+  font-style: normal;
+  background: var(--pp-gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.softNote {
+  font-size: 12.5px;
+  color: var(--pp-text-dim);
+  line-height: 1.45;
+}
+
+.lede {
+  color: var(--pp-text-muted);
+  font-size: clamp(14.5px, 3.6vw, 16.5px);
+  line-height: 1.62;
+  max-width: 58ch;
+}
+.lede b { color: var(--pp-text); font-weight: 600; }
+
+/* --- Section scaffolding ------------------------------------------------ */
+.sec { position: relative; }
+.secHead {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(10px, 2.4vw, 22px);
+  margin-bottom: clamp(18px, 3.2vw, 34px);
+}
+.secIndex {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--pp-text-dim);
+  flex: 0 0 auto;
+  padding-top: 0.45em;
+}
+.secTitle {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(24px, 5.6vw, 42px);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--pp-text);
+}
+
+/* --- 01 · Cartes d'état -------------------------------------------------
+   Un filet coloré à gauche, jamais un bloc plein : l'état est une information,
+   pas une alarme. Seul le refus se permet un fond teinté. */
+.statusCard {
+  border: 1px solid var(--pp-hair);
+  border-left-width: 3px;
+  border-radius: var(--pp-r);
+  padding: clamp(20px, 4.4vw, 32px);
+  background: rgba(236, 231, 221, 0.022);
+}
+.statusPending  { border-left-color: var(--pp-gold); }
+.statusOk       { border-left-color: var(--pp-win); }
+.statusRejected {
+  border-left-color: var(--pp-crash);
+  background: rgba(255, 59, 48, 0.05);
+}
+
+.statusKicker {
+  display: block;
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+  margin-bottom: 10px;
+}
+.statusTitle {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(20px, 4.8vw, 30px);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--pp-text);
+  margin-bottom: 12px;
+}
+.statusText {
+  color: var(--pp-text-muted);
+  font-size: 14.5px;
+  line-height: 1.6;
+  max-width: 56ch;
+}
+.statusText + .statusText { margin-top: 10px; }
+.statusMeta {
+  margin-top: 14px;
+  font-family: var(--pp-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--pp-text-dim);
+}
+.statusActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: clamp(18px, 3.4vw, 26px);
+}
+@media (max-width: 420px) {
+  .statusActions :global(.pp-btn) { width: 100%; }
+}
+
+/* --- 02 · Formulaire ---------------------------------------------------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 3vw, 22px);
+  max-width: 520px;
+}
+.errorLine {
+  color: var(--pp-crash);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.formFooter {
+  padding-top: 4px;
+}
+@media (max-width: 520px) {
+  .formFooter :global(.pp-btn) { width: 100%; }
+}
+
+.notReady {
+  border: 1px solid var(--pp-hair);
+  border-radius: var(--pp-r);
+  padding: clamp(18px, 4vw, 28px);
+  color: var(--pp-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 56ch;
+}
+
+/* --- 03 · Les promesses -------------------------------------------------
+   La contrepartie de la friction. Filets fins, pas de puces : chaque ligne est
+   un engagement, pas un item de liste. */
+.promises {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.promises li {
+  display: grid;
+  gap: 6px;
+  padding: clamp(16px, 3.4vw, 22px) 0;
+  border-top: 1px solid var(--pp-hair-soft);
+}
+.promises li:last-child { border-bottom: 1px solid var(--pp-hair-soft); }
+.promises b {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(15px, 3.8vw, 18px);
+  letter-spacing: -0.01em;
+  color: var(--pp-text);
+}
+.promises span {
+  color: var(--pp-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 60ch;
+}
+
+.legalNote {
+  margin-top: clamp(16px, 3vw, 24px);
+  font-size: 13px;
+  color: var(--pp-text-dim);
+}
+.legalNote a {
+  color: var(--pp-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.legalNote a:hover { color: var(--pp-gold); }

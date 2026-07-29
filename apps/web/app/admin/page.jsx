@@ -10,11 +10,16 @@ import { formatFCFA, formatNumber, formatMultiplier } from '@/lib/format';
 import { Panel, Card, Button, Badge, StatTile, Tabs, Modal, Input, Select, Spinner, useToast } from '@/components/ui';
 import { RevenueChart, ProfitBars, MethodBars, MeterRing, FloatSplit, BudgetGauge, FlowBars, Sparkline, ABCompare, MarketBars } from './AdminCharts';
 import AdminEvents from './AdminEvents';
+import AdminPayouts from './AdminPayouts';
 import { CHANNELS, CHANNEL_LABEL } from '@/lib/acquisition';
 import s from './admin.module.css';
 
 const TABS = [
   { value: 'business', label: 'Économie' },
+  // La caisse sits second, right after the economy: on any given morning the
+  // first question is "how are we doing", the second is "who is waiting to be
+  // paid". Everything below it is analysis; this one is an obligation.
+  { value: 'payouts', label: 'Paiements & KYC' },
   { value: 'acquisition', label: 'Acquisition' },
   { value: 'overview', label: 'Aperçu' },
   { value: 'profitability', label: 'Rentabilité' },
@@ -1181,6 +1186,12 @@ export default function AdminPage() {
       {/* ================= SECURITY ================= */}
       {/* ================= TOURNOIS & OBJECTIFS ================= */}
       {tab === 'events' && <AdminEvents token={token} />}
+
+      {/* ================= PAIEMENTS & KYC (LA CAISSE) ================= */}
+      {/* Own endpoint, own poll: /api/admin/payouts. Deliberately NOT folded
+          into the analytics payload — a payout queue is an operational surface
+          that must stay readable even when an analytics query is failing. */}
+      {tab === 'payouts' && <AdminPayouts token={token} />}
 
       {/* ================= SECURITY ================= */}
       {tab === 'security' && (

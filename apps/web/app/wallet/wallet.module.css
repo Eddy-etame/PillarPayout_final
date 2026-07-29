@@ -718,3 +718,120 @@
     justify-content: space-between;
   }
 }
+
+/* ============================================================================
+   RETRAIT — destination verrouillée, avertissement bonus, confirmation.
+   ----------------------------------------------------------------------------
+   La destination reprend exactement la forme d'une carte opérateur (.provider)
+   mais SANS état pressé et SANS curseur : visuellement c'est le même objet, et
+   pourtant il ne se clique pas. C'est le message, rendu en CSS — « voici votre
+   numéro, ce n'est pas un choix ». Un champ de saisie ici serait la faille.
+   ========================================================================== */
+.destCard {
+  display: flex;
+  align-items: center;
+  gap: var(--pp-s3);
+  padding: 14px 16px;
+  border: 1px solid var(--pp-hair);
+  border-radius: var(--pp-r);
+  background: rgba(212, 168, 83, 0.045);
+}
+.destMono {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-family: var(--pp-font-mono);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--pp-gold);
+  background: rgba(212, 168, 83, 0.09);
+  border: 1px solid rgba(212, 168, 83, 0.28);
+}
+.destText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.destName {
+  font-family: var(--pp-font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--pp-text);
+}
+.destNumber {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--pp-text-muted);
+}
+.destLock {
+  flex: 0 0 auto;
+  font-size: 13px;
+  opacity: 0.55;
+}
+
+/* L'avertissement bonus. Ni rouge d'erreur (le joueur n'a rien fait de mal), ni
+   discret (il est sur le point de perdre quelque chose) : or, encadré, lisible. */
+.warn {
+  padding: 12px 14px;
+  border: 1px solid rgba(212, 168, 83, 0.32);
+  border-left-width: 3px;
+  border-radius: var(--pp-r);
+  background: rgba(212, 168, 83, 0.06);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--pp-text-muted);
+}
+.warn b {
+  color: var(--pp-gold);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- confirmation */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s4);
+  padding: var(--pp-s5) 0;
+}
+.confirmList {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pp-hair-soft);
+}
+.confirmRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pp-s4);
+  padding-block: 12px;
+  border-bottom: 1px solid var(--pp-hair-soft);
+}
+.confirmRow dt {
+  font-size: 12.5px;
+  color: var(--pp-text-dim);
+}
+.confirmRow dd {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pp-text);
+  text-align: right;
+}
+.confirmActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s3);
+}
+
+/* La raison d'un échec, sous la ligne d'historique. Un « Échoué » sans phrase
+   est ce qui fait écrire au support ; la phrase est moins chère que le ticket. */
+.histReason {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--pp-text-dim);
+  max-width: 46ch;
+}

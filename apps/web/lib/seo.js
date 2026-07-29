@@ -253,6 +253,16 @@ export const ROUTES = {
     ogKicker: 'Espace joueur',
   },
 
+  '/profile/verification': {
+    title: 'Vérification d’identité',
+    description:
+      'Vérifiez votre identité pour débloquer les retraits sur PillarPayout. Deux minutes, une seule fois.',
+    keywords: [],
+    index: false,
+    breadcrumb: 'Vérification',
+    ogKicker: 'Espace joueur',
+  },
+
   '/admin': {
     title: 'Console d’administration',
     description: 'Console interne PillarPayout.',

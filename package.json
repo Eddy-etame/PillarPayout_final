@@ -15,7 +15,7 @@
     "build": "npm run build -w apps/web",
     "start": "node apps/web/server.mjs",
     "dev": "node apps/web/server.mjs",
-    "test": "node --test packages/engine/test/*.js && node --test apps/game-server/test/*.js"
+    "test": "node --test packages/engine/test/*.js && node --test apps/game-server/test/*.js && node --test apps/web/lib/preflight.test.js apps/web/lib/payments/*.test.js"
   },
   "keywords": [
     "gaming",

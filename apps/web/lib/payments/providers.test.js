@@ -10,6 +10,9 @@ import { getProvider, isMockAllowed } from './providers.js';
 
 // --- env sandbox -----------------------------------------------------------
 const TOUCHED = ['NODE_ENV', 'PAYMENTS_CALLBACK_SECRET', 'PAYMENTS_ALLOW_MOCK', 'PAYMENTS_MODE',
+  // PAYMENTS_RAIL must be cleared too: on the INTOUCH rail these very same
+  // getProvider('mtn') calls resolve to the aggregator, not the operator.
+  'PAYMENTS_RAIL',
   'MTN_MOMO_SUBSCRIPTION_KEY', 'MTN_MOMO_API_USER', 'MTN_MOMO_API_KEY'];
 function withEnv(overrides, fn) {
   const saved = {};

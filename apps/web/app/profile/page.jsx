@@ -13,6 +13,7 @@ import { Button, Badge, Tabs, Spinner, useToast } from '@/components/ui';
 import { formatFCFA, formatNumber, formatMultiplier } from '@/lib/format';
 import { buildInviteShare, shareOrCopy } from '@/lib/share';
 import { Reveal, CountUp, ScrollProgress } from '@/components/motion/Reveal';
+import { kycStatusOf, KYC_LABELS } from '@/lib/kyc';
 import ResponsibleGaming from './ResponsibleGaming';
 import styles from './profile.module.css';
 
@@ -255,6 +256,10 @@ export default function ProfilePage() {
 
   const username = profile?.username || 'Joueur';
   const initial = username.charAt(0).toUpperCase();
+  // État réel de la vérification d'identité. kycStatusOf() lit kyc_status et
+  // retombe sur l'ancien booléen is_verified quand la migration 0012 n'est pas
+  // encore appliquée — jamais d'invention de « vérifié ».
+  const kycStatus = kycStatusOf(profile);
 
   return (
     <main className={`pp-container ${styles.page}`}>
@@ -278,9 +283,24 @@ export default function ProfilePage() {
                   Ambassadeur
                 </Badge>
               )}
-              <Badge tone={profile?.is_verified ? 'mint' : 'default'}>
-                {profile?.is_verified ? 'Vérifié' : 'Non vérifié'}
-              </Badge>
+              {/* Le badge n'est plus décoratif : il porte l'état RÉEL du dossier
+                  (kyc_status, avec repli sur l'ancien booléen is_verified) et,
+                  tant que l'identité n'est pas validée, il EST le lien vers la
+                  page qui la débloque. Un badge « Non vérifié » sur lequel on ne
+                  peut pas cliquer est une impasse : le joueur découvre le blocage
+                  au moment du retrait, c'est-à-dire au pire moment possible. */}
+              {kycStatus === 'verified' ? (
+                <Badge tone="mint" dot>Identité vérifiée</Badge>
+              ) : (
+                <Link href="/profile/verification" className={styles.kycLink}>
+                  <Badge tone={KYC_LABELS[kycStatus]?.tone || 'default'} dot={kycStatus !== 'unverified'}>
+                    {KYC_LABELS[kycStatus]?.label || 'Non vérifié'}
+                  </Badge>
+                  <span className={styles.kycCta}>
+                    {kycStatus === 'pending' ? 'Suivre le dossier →' : 'Vérifier pour retirer →'}
+                  </span>
+                </Link>
+              )}
             </Reveal>
           </div>
           <Reveal as="div" variant="up" delay={120} className={styles.idRight}>

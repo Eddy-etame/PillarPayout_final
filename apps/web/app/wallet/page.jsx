@@ -118,9 +118,13 @@ function RechargeInner({ user, session, profile }) {
   const minDeposit = depositMin(loc);
   const [tab, setTab] = useState('deposit');
   const [balance, setBalance] = useState(Number(profile?.balance ?? 0));
-  // Bump après chaque demande de retrait : l'historique (et donc le reçu) doit
-  // apparaître sans que le joueur ait à recharger la page.
-  const [historyTick, setHistoryTick] = useState(0);
+  // Contexte de retrait : solde RETIRABLE, destination autorisée, éligibilité et
+  // historique — tout vient du serveur. Le navigateur ne décide rien ici : il ne
+  // connaît ni la part bonus bloquée, ni le numéro vers lequel un retrait a le
+  // droit de partir. Un seul appel, partagé par le formulaire et l'historique,
+  // pour qu'ils ne puissent jamais afficher deux vérités différentes.
+  const [wd, setWd] = useState(null); // null = pas encore chargé
+  const [wdError, setWdError] = useState(null);
 
   useEffect(() => {
     if (profile?.balance != null) setBalance(Number(profile.balance));
@@ -150,11 +154,42 @@ function RechargeInner({ user, session, profile }) {
       } catch {
         /* non-JSON response */
       }
-      if (!res.ok) throw new Error(data?.error || `Erreur ${res.status}`);
+      if (!res.ok) {
+        const err = new Error(data?.error || `Erreur ${res.status}`);
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
       return data;
     },
     [session?.access_token]
   );
+
+  const loadWithdrawContext = useCallback(async () => {
+    if (!session?.access_token) return;
+    try {
+      const res = await fetch('/api/payments/withdraw', {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || `Erreur ${res.status}`);
+      setWd(data);
+      setWdError(null);
+    } catch (err) {
+      // Pas de faux zéro : si on n'a pas pu lire, on le dit.
+      setWd(null);
+      setWdError(err.message || 'Contexte de retrait indisponible.');
+    }
+  }, [session?.access_token]);
+
+  useEffect(() => {
+    loadWithdrawContext();
+  }, [loadWithdrawContext]);
+
+  const afterMoneyMoved = useCallback(async () => {
+    await Promise.all([refreshBalance(), loadWithdrawContext()]);
+  }, [refreshBalance, loadWithdrawContext]);
 
   return (
     <section className={`${styles.wrap} pp-atmos`}>
@@ -224,22 +259,23 @@ function RechargeInner({ user, session, profile }) {
                   user={user}
                   balance={balance}
                   authedPost={authedPost}
-                  refreshBalance={refreshBalance}
+                  refreshBalance={afterMoneyMoved}
                   toast={toast}
                   loc={loc}
                 />
               ) : (
                 <WithdrawForm
-                  balance={balance}
+                  ctx={wd}
+                  ctxError={wdError}
                   authedPost={authedPost}
                   toast={toast}
                   loc={loc}
-                  onRequested={() => setHistoryTick((t) => t + 1)}
+                  onSettled={afterMoneyMoved}
                 />
               )}
             </Reveal>
 
-            <WithdrawalHistory user={user} authedPost={authedPost} toast={toast} loc={loc} tick={historyTick} />
+            <WithdrawalHistory ctx={wd} ctxError={wdError} authedPost={authedPost} toast={toast} loc={loc} />
           </div>
         </div>
       </div>
@@ -578,12 +614,17 @@ function useReceiptOpener(authedPost, toast) {
   return { open, busy };
 }
 
+
 /* ------------------------------------------------- Withdrawal history + receipts */
+// L'historique lit le MÊME contexte serveur que le formulaire. Il ne recalcule
+// aucun état à partir du navigateur : un statut est ce que le serveur dit qu'il
+// est. Et un retrait qui n'est pas encore payé n'affiche pas de délai — pas de
+// tiret, pas de faux chiffre : « en cours » est la vérité.
 const WD_STATUS = {
   success: { label: 'Payé', tone: 'mint' },
   processing: { label: 'En cours', tone: 'gold' },
-  pending: { label: 'En attente', tone: 'gold' },
-  failed: { label: 'Échoué', tone: 'default' },
+  pending: { label: 'Enregistré', tone: 'gold' },
+  failed: { label: 'Échoué — remboursé', tone: 'default' },
   cancelled: { label: 'Annulé', tone: 'default' },
 };
 
@@ -600,30 +641,9 @@ function histDate(d) {
   }
 }
 
-function WithdrawalHistory({ user, authedPost, toast, loc, tick }) {
-  const [rows, setRows] = useState(null); // null = pas encore chargé
+function WithdrawalHistory({ ctx, ctxError, authedPost, toast, loc }) {
   const { open, busy } = useReceiptOpener(authedPost, toast);
-
-  useEffect(() => {
-    const sb = getSupabase();
-    if (!sb || !user?.id) {
-      setRows([]);
-      return undefined;
-    }
-    let alive = true;
-    sb.from('payment_transactions')
-      .select('id, amount, status, created_at, updated_at')
-      .eq('user_id', user.id)
-      .eq('direction', 'withdrawal')
-      .order('created_at', { ascending: false })
-      .limit(12)
-      .then(({ data }) => {
-        if (alive) setRows(data || []);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [user?.id, tick]);
+  const rows = ctx?.history ?? null;
 
   return (
     <Reveal as="section" variant="up" delay={140} className={styles.history}>
@@ -635,7 +655,12 @@ function WithdrawalHistory({ user, authedPost, toast, loc, tick }) {
         </p>
       </div>
 
-      {rows === null ? (
+      {ctxError ? (
+        <p className={styles.historyEmpty}>
+          Historique momentanément indisponible. Rechargez la page — vos retraits
+          et votre solde ne sont pas affectés.
+        </p>
+      ) : rows === null ? (
         <div className={styles.historyLoading}>
           <Spinner />
         </div>
@@ -652,15 +677,15 @@ function WithdrawalHistory({ user, authedPost, toast, loc, tick }) {
           {rows.map((r) => {
             const st = WD_STATUS[r.status] || WD_STATUS.pending;
             const paid = r.status === 'success';
-            const ms = paid ? Date.parse(r.updated_at) - Date.parse(r.created_at) : 0;
             return (
               <li key={r.id} className={styles.histRow}>
                 <div className={styles.histLeft}>
                   <span className={styles.histAmount}>{formatMoney(r.amount, loc)}</span>
                   <span className={styles.histMeta}>
-                    {histDate(r.created_at)}
-                    {paid && Number.isFinite(ms) ? ` · traité en ${formatDuration(ms)}` : ''}
+                    {histDate(r.createdAt)}
+                    {paid && Number.isFinite(r.durationMs) ? ` · payé en ${formatDuration(r.durationMs)}` : ''}
                   </span>
+                  {r.failureReason && <span className={styles.histReason}>{r.failureReason}</span>}
                 </div>
                 <div className={styles.histRight}>
                   <Badge tone={st.tone} dot={st.tone !== 'default'}>
@@ -687,65 +712,110 @@ function WithdrawalHistory({ user, authedPost, toast, loc, tick }) {
 }
 
 /* --------------------------------------------------------------- Withdrawal */
-function WithdrawForm({ balance, authedPost, toast, loc, onRequested }) {
-  const [provider, setProvider] = useState('mtn');
+// ============================================================================
+// LE RETRAIT — trois principes qui expliquent tout ce qui suit.
+//
+// 1. LE NUMÉRO N'EST PAS UN CHAMP. Le joueur ne tape pas de destinataire : on
+//    paie le numéro Mobile Money depuis lequel il a lui-même déposé. C'est la
+//    règle du même-numéro (AML : les fonds retournent à leur source), c'est la
+//    protection contre un compte volé qui viderait le solde vers un inconnu, et
+//    c'est la fin des fautes de frappe irréversibles. L'écran AFFICHE la
+//    destination ; il ne la demande pas.
+//
+// 2. LE SOLDE MONTRÉ ICI EST LE SOLDE RETIRABLE. Pas le solde total. Un bonus
+//    non misé n'est pas de l'argent : le proposer au retrait puis refuser, ou
+//    pire l'annuler en silence, est exactement ce qui fait dire « ils volent ».
+//    On affiche le retirable, on nomme le bonus bloqué, et si le retrait doit
+//    l'annuler, le joueur voit le chiffre exact AVANT de confirmer.
+//
+// 3. UNE ÉTAPE DE CONFIRMATION. Un virement est irréversible. On récapitule
+//    montant + destination + conséquence, et c'est ce bouton-là qui engage.
+// ============================================================================
+
+const WD_BLOCK = {
+  no_destination: {
+    title: 'Déposez d’abord depuis votre numéro',
+    text: 'Les retraits partent vers le numéro Mobile Money depuis lequel vous avez déposé — c’est ce qui garantit que votre argent ne peut aller qu’à vous. Faites un premier dépôt et ce numéro deviendra votre destination.',
+  },
+  unknown_operator: {
+    title: 'Opérateur non reconnu',
+    text: 'Nous n’arrivons pas à rattacher votre numéro à MTN ou Orange. Contactez le support : nous le corrigeons manuellement, votre solde reste intact.',
+  },
+  no_real_bet: {
+    title: 'Placez d’abord une mise réelle',
+    text: 'Un retrait exige au moins une mise jouée avec de l’argent réel. C’est ce qui empêche d’encaisser un bonus sans jamais jouer.',
+    cta: { href: '/play', label: 'Aller au jeu' },
+  },
+  kyc_required: {
+    title: 'Vérification d’identité requise',
+    text: 'La réglementation impose de vérifier votre identité avant tout paiement. Contactez le support pour lancer la vérification.',
+  },
+  account_blocked: {
+    title: 'Compte suspendu',
+    text: 'Les retraits sont bloqués sur ce compte. Contactez le support.',
+  },
+  below_min: {
+    title: 'Solde retirable trop faible',
+    text: null, // rempli dynamiquement : les chiffres réels valent mieux qu'une phrase
+  },
+  unavailable: {
+    title: 'Retraits momentanément indisponibles',
+    text: 'Nous n’avons pas pu lire votre solde de façon fiable. Plutôt que d’afficher un chiffre approximatif, nous préférons ne rien afficher. Réessayez dans un instant.',
+  },
+};
+
+function WithdrawForm({ ctx, ctxError, authedPost, toast, loc, onSettled }) {
   const [amount, setAmount] = useState('');
-  const [phone, setPhone] = useState('');
+  const [step, setStep] = useState('form'); // form | confirm | done
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState(null); // {reference, amount, status}
+  const [done, setDone] = useState(null); // {reference, amount, status, message, error}
+  const idemRef = useRef(null);
   const { open: openReceipt, busy: receiptBusy } = useReceiptOpener(authedPost, toast);
 
-  const minWithdraw = depositMin(loc);
-  const presets = depositPresets(loc);
+  const withdrawable = Number(ctx?.withdrawable ?? 0);
+  const bonusLocked = Number(ctx?.bonusLocked ?? 0);
+  const min = Number(ctx?.min ?? 1000);
   const numAmount = parseInt(amount, 10) || 0;
-  const providerMeta = PROVIDERS.find((p) => p.id === provider) || PROVIDERS[0];
 
-  const validate = () => {
-    if (numAmount < minWithdraw) return `Le retrait minimum est de ${formatMoney(minWithdraw, loc)}.`;
-    if (numAmount > balance) return 'Solde insuffisant pour ce retrait.';
-    if (!phoneValid(phone)) return 'Entrez un numéro Mobile Money valide (9 chiffres).';
-    return null;
-  };
+  // Montants proposés : jamais au-dessus du retirable. Proposer un raccourci qui
+  // sera refusé une seconde plus tard est une petite trahison répétée.
+  const presets = depositPresets(loc).filter((p) => p <= withdrawable);
 
-  const submit = async (e) => {
-    e.preventDefault();
-    const v = validate();
-    setError(v);
-    if (v) return;
-    setSubmitting(true);
-    try {
-      const res = await authedPost('/api/payments/withdraw', {
-        provider,
-        amount: numAmount,
-        phone: cleanPhone(phone),
-      });
-      setDone({
-        reference: res?.reference ?? res?.transactionId,
-        amount: numAmount,
-        status: res?.status || 'processing',
-      });
-      onRequested?.();
-      toast.success('Demande de retrait envoyée.');
-    } catch (err) {
-      setError(err.message || 'La demande a échoué. Réessayez.');
-      toast.error(err.message || 'La demande a échoué.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const reset = () => {
-    setDone(null);
+  const reset = useCallback(() => {
+    idemRef.current = null;
+    setStep('form');
     setAmount('');
-    setPhone('');
     setError(null);
-  };
+    setDone(null);
+  }, []);
 
-  if (done) {
-    // Payé immédiatement → le reçu existe déjà. C'est LE moment où le joueur a
-    // envie de le montrer : proposer la preuve ici, pas trois écrans plus loin.
+  /* ------------------------------------------------- états non-formulaire */
+  if (ctxError) {
+    return (
+      <Panel>
+        <div className={styles.state}>
+          <Badge tone="default">Indisponible</Badge>
+          <h2 className={styles.stateTitle}>Retraits momentanément indisponibles</h2>
+          <p className={styles.stateText}>{ctxError}</p>
+        </div>
+      </Panel>
+    );
+  }
+
+  if (!ctx) {
+    return (
+      <Panel>
+        <div className={styles.historyLoading}>
+          <Spinner />
+        </div>
+      </Panel>
+    );
+  }
+
+  if (step === 'done' && done) {
     const paid = done.status === 'success';
+    const failed = done.status === 'failed';
     return (
       <Panel>
         <div className={styles.state}>
@@ -755,16 +825,32 @@ function WithdrawForm({ balance, authedPost, toast, loc, onRequested }) {
           >
             {paid ? '✓' : ''}
           </div>
-          <Badge tone={paid ? 'mint' : 'gold'} dot>
-            {paid ? 'Retrait payé' : 'En traitement'}
+          <Badge tone={paid ? 'mint' : failed ? 'default' : 'gold'} dot={!failed}>
+            {paid ? 'Retrait payé' : failed ? 'Retrait échoué' : 'En traitement'}
           </Badge>
-          <h2 className={styles.stateTitle}>{paid ? 'Argent envoyé' : 'Demande envoyée'}</h2>
+          <h2 className={styles.stateTitle}>
+            {paid ? 'Argent envoyé' : failed ? 'Le transfert n’a pas abouti' : 'Demande enregistrée'}
+          </h2>
           <p className={styles.stateText}>
-            Votre retrait de <b className="pp-mono">{formatMoney(done.amount, loc)}</b> vers {providerMeta.name} (
-            <b className="pp-mono">{cleanPhone(phone)}</b>){' '}
-            {paid
-              ? 'a été envoyé. Un reçu vérifiable a été émis — il indique le délai, jamais le montant.'
-              : 'est en cours de traitement. Vous serez crédité après validation.'}
+            {paid ? (
+              <>
+                <b className="pp-mono">{formatMoney(done.amount, loc)}</b> ont été envoyés vers{' '}
+                {done.destinationLabel} (<b className="pp-mono">{done.destination}</b>). Un reçu vérifiable
+                a été émis — il indique le délai, jamais le montant.
+              </>
+            ) : failed ? (
+              <>
+                {done.error} Votre solde a été recrédité de{' '}
+                <b className="pp-mono">{formatMoney(done.amount, loc)}</b>.
+              </>
+            ) : (
+              <>
+                Votre retrait de <b className="pp-mono">{formatMoney(done.amount, loc)}</b> vers{' '}
+                {done.destinationLabel} (<b className="pp-mono">{done.destination}</b>) est en cours. Le
+                montant est déjà réservé : il part vers votre téléphone, ou il vous est rendu. Le statut
+                s’affiche ci-dessous.
+              </>
+            )}
           </p>
           {done.reference && <p className={styles.ref}>Réf. {done.reference}</p>}
           <div className={styles.stateActions}>
@@ -778,7 +864,7 @@ function WithdrawForm({ balance, authedPost, toast, loc, onRequested }) {
               </Button>
             )}
             <Button variant="ghost" onClick={reset}>
-              Nouvelle demande
+              Retour
             </Button>
           </div>
         </div>
@@ -786,62 +872,264 @@ function WithdrawForm({ balance, authedPost, toast, loc, onRequested }) {
     );
   }
 
+  // Un retrait déjà en vol : on ne propose pas d'en lancer un second. Une seule
+  // demande ouverte à la fois — c'est aussi ce que le serveur impose.
+  if (ctx.openRequest) {
+    const o = ctx.openRequest;
+    return (
+      <Panel>
+        <div className={styles.state}>
+          <div className={`${styles.statePulse} ${styles.pendingRing}`} aria-hidden="true" />
+          <Badge tone="gold" dot>
+            En cours
+          </Badge>
+          <h2 className={styles.stateTitle}>Un retrait est en cours</h2>
+          <p className={styles.stateText}>
+            Votre demande de <b className="pp-mono">{formatMoney(o.amount, loc)}</b> du {histDate(o.createdAt)}{' '}
+            est en traitement. Un seul retrait à la fois : dès qu’il est payé (ou remboursé), vous pouvez en
+            demander un autre.
+          </p>
+          <p className={styles.ref}>Réf. {o.id}</p>
+          <div className={styles.stateActions}>
+            <Button variant="ghost" onClick={onSettled}>
+              Actualiser
+            </Button>
+          </div>
+        </div>
+      </Panel>
+    );
+  }
+
+  if (ctx.reason) {
+    const block = WD_BLOCK[ctx.reason] || WD_BLOCK.unavailable;
+    const text =
+      ctx.reason === 'below_min'
+        ? `Le retrait minimum est de ${formatMoney(min, loc)}. Votre solde retirable est de ${formatMoney(
+            withdrawable,
+            loc
+          )}${bonusLocked > 0 ? `, plus ${formatMoney(bonusLocked, loc)} de bonus encore bloqués (mise 3x non atteinte).` : '.'}`
+        : block.text;
+    return (
+      <Panel>
+        <div className={styles.state}>
+          <Badge tone="default">Retrait indisponible</Badge>
+          <h2 className={styles.stateTitle}>{block.title}</h2>
+          <p className={styles.stateText}>{text}</p>
+          {block.cta && (
+            <div className={styles.stateActions}>
+              <Link href={block.cta.href} className="pp-btn pp-btn--gold">
+                {block.cta.label}
+              </Link>
+            </div>
+          )}
+        </div>
+      </Panel>
+    );
+  }
+
+  const dest = ctx.destination;
+
+  /* --------------------------------------------------------------- confirm */
+  const submit = async () => {
+    setSubmitting(true);
+    setError(null);
+    // Une clé par intention, pas par clic : un double-tap, un renvoi sur 3G
+    // capricieuse ou un retour arrière réutilisent la MÊME clé, et le serveur
+    // rend la première demande au lieu de débiter deux fois.
+    if (!idemRef.current) {
+      idemRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `wd-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+    try {
+      const res = await authedPost('/api/payments/withdraw', {
+        amount: numAmount,
+        idempotencyKey: idemRef.current,
+        acceptBonusForfeit: bonusLocked > 0,
+      });
+      setDone({
+        reference: res?.reference ?? res?.transactionId,
+        amount: Number(res?.amount ?? numAmount),
+        status: res?.status || 'processing',
+        destination: res?.destination || dest?.masked,
+        destinationLabel: res?.destinationLabel || dest?.label,
+      });
+      setStep('done');
+      toast.success(res?.status === 'success' ? 'Retrait payé.' : 'Demande de retrait enregistrée.');
+    } catch (err) {
+      const code = err?.data?.code;
+      if (code === 'withdrawal_in_progress') {
+        toast.info('Un retrait est déjà en cours.');
+        setStep('form');
+      } else if (err?.data?.status === 'failed') {
+        // Refus opérateur : l'argent est revenu. On le montre comme un état, pas
+        // comme une erreur rouge sans suite.
+        setDone({
+          reference: err.data.reference,
+          amount: Number(err.data.amount ?? numAmount),
+          status: 'failed',
+          error: err.message,
+          destination: dest?.masked,
+          destinationLabel: dest?.label,
+        });
+        setStep('done');
+      } else {
+        setError(err.message || 'La demande a échoué. Réessayez.');
+        setStep('form');
+      }
+      toast.error(err.message || 'La demande a échoué.');
+    } finally {
+      setSubmitting(false);
+      onSettled?.();
+    }
+  };
+
+  if (step === 'confirm') {
+    return (
+      <Panel>
+        <div className={styles.confirm}>
+          <p className="pp-eyebrow">Dernière étape</p>
+          <h2 className={styles.stateTitle}>Confirmer le retrait</h2>
+
+          <dl className={styles.confirmList}>
+            <div className={styles.confirmRow}>
+              <dt>Montant</dt>
+              <dd className="pp-mono">{formatMoney(numAmount, loc)}</dd>
+            </div>
+            <div className={styles.confirmRow}>
+              <dt>Vers</dt>
+              <dd>
+                {dest.label} · <span className="pp-mono">{dest.masked}</span>
+              </dd>
+            </div>
+            <div className={styles.confirmRow}>
+              <dt>Solde retirable après</dt>
+              <dd className="pp-mono">{formatMoney(Math.max(0, withdrawable - numAmount), loc)}</dd>
+            </div>
+          </dl>
+
+          {bonusLocked > 0 && (
+            <p className={styles.warn} role="alert">
+              En confirmant, vous <b>annulez {formatMoney(bonusLocked, loc)} de bonus</b> non misés. Un bonus
+              devient de l’argent réel après 3x de mise ; retirer avant l’annule. Votre argent réel n’est pas
+              concerné.
+            </p>
+          )}
+
+          <p className={styles.hint}>
+            Le virement est irréversible et part vers votre propre numéro — vous ne pouvez pas désigner un
+            autre destinataire.
+          </p>
+
+          {error && (
+            <span className={styles.errorLine} role="alert">
+              {error}
+            </span>
+          )}
+
+          <div className={styles.confirmActions}>
+            <Button variant="gold" size="lg" block loading={submitting} onClick={submit}>
+              {submitting ? 'Envoi…' : `Confirmer ${formatMoney(numAmount, loc)}`}
+            </Button>
+            <Button variant="ghost" block onClick={() => setStep('form')} disabled={submitting}>
+              Modifier
+            </Button>
+          </div>
+        </div>
+      </Panel>
+    );
+  }
+
+  /* ------------------------------------------------------------------ form */
+  const localError =
+    numAmount > 0 && numAmount < min
+      ? `Le retrait minimum est de ${formatMoney(min, loc)}.`
+      : numAmount > withdrawable
+        ? `Vous pouvez retirer jusqu’à ${formatMoney(withdrawable, loc)}.`
+        : null;
+
   return (
-    <form className={styles.form} onSubmit={submit} noValidate>
+    <form
+      className={styles.form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (localError || numAmount < min) {
+          setError(localError);
+          return;
+        }
+        setError(null);
+        idemRef.current = null; // nouvelle intention → nouvelle clé
+        setStep('confirm');
+      }}
+    >
       <AmountField
         id="wd-amount"
         label="Montant à retirer"
         amount={amount}
         setAmount={setAmount}
-        invalid={!!(error && (numAmount < minWithdraw || numAmount > balance))}
+        invalid={Boolean(localError)}
         loc={loc}
         presets={presets}
       >
-        <button type="button" className={styles.maxBtn} onClick={() => setAmount(String(Math.floor(balance)))}>
-          Tout retirer · {formatMoney(balance, loc)}
+        <button
+          type="button"
+          className={styles.maxBtn}
+          onClick={() => setAmount(String(Math.floor(withdrawable)))}
+        >
+          Tout retirer · {formatMoney(withdrawable, loc)}
         </button>
       </AmountField>
 
-      <ProviderSelect provider={provider} setProvider={setProvider} legend="Recevoir sur" />
-
+      {/* La destination : affichée, verrouillée, expliquée. Pas un champ. */}
       <div className={styles.field}>
-        <label className={styles.fieldLabel} htmlFor="wd-phone">
-          Numéro Mobile Money
-        </label>
-        <div className={`${styles.phoneRow} ${error && !phoneValid(phone) ? styles.phoneRowInvalid : ''}`}>
-          <span className={styles.phonePrefix}>+237</span>
-          <input
-            id="wd-phone"
-            className={styles.phoneInput}
-            type="tel"
-            inputMode="tel"
-            placeholder="6 77 12 34 56"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
+        <span className={styles.fieldLabel}>Vers votre numéro</span>
+        <div className={styles.destCard}>
+          <span className={styles.destMono} aria-hidden="true">
+            {dest.gateway === 'orange' ? 'OM' : 'MTN'}
+          </span>
+          <span className={styles.destText}>
+            <span className={styles.destName}>{dest.label}</span>
+            <span className={`${styles.destNumber} pp-mono`}>+237 {dest.masked}</span>
+          </span>
+          <span className={styles.destLock} aria-hidden="true">
+            🔒
+          </span>
         </div>
+        <span className={styles.hint}>
+          {dest.source === 'funding'
+            ? 'C’est le numéro depuis lequel vous avez déposé. Les retraits ne peuvent partir que vers lui — personne, pas même quelqu’un qui vous volerait votre session, ne peut envoyer votre argent ailleurs.'
+            : 'C’est le numéro vérifié par SMS à votre inscription. Les retraits ne peuvent partir que vers lui.'}
+        </span>
       </div>
 
-      {error && (
+      {bonusLocked > 0 && (
+        <p className={styles.warn}>
+          <b>{formatMoney(bonusLocked, loc)}</b> de bonus sont encore bloqués (mise 3x non atteinte) et ne
+          sont pas retirables. Un retrait maintenant les annulerait.
+        </p>
+      )}
+
+      {(error || localError) && (
         <span className={styles.errorLine} role="alert">
-          {error}
+          {error || localError}
         </span>
       )}
 
       <div className={styles.footer}>
         <div className={styles.summary}>
-          <span className={styles.summaryLabel}>Vous retirez</span>
-          <span className={styles.summaryValue}>{formatMoney(numAmount, loc)}</span>
+          <span className={styles.summaryLabel}>Solde retirable</span>
+          <span className={styles.summaryValue}>{formatMoney(withdrawable, loc)}</span>
         </div>
         <Button
           type="submit"
           variant="gold"
           size="lg"
           block
-          loading={submitting}
-          disabled={numAmount < minWithdraw || numAmount > balance}
+          disabled={numAmount < min || numAmount > withdrawable}
         >
-          {submitting ? 'Envoi…' : 'Demander le retrait'}
+          Continuer
         </Button>
       </div>
     </form>

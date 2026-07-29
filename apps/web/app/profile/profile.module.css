@@ -103,7 +103,34 @@
 .badgeRow {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--pp-s2);
+}
+
+/* Le badge d'identité non vérifiée EST le lien vers /profile/verification.
+   Cible tactile pleine hauteur (44 px) pour l'Android d'entrée de gamme, et un
+   appel à l'action discret à côté — jamais un bouton criard : c'est une
+   information, pas une publicité. */
+.kycLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  text-decoration: none;
+  border-radius: var(--pp-r-sm);
+  transition: opacity var(--pp-fast) var(--pp-ease);
+}
+.kycLink:hover { opacity: 0.82; }
+.kycLink:focus-visible {
+  outline: 2px solid var(--pp-gold);
+  outline-offset: 3px;
+}
+.kycCta {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--pp-gold);
+  white-space: nowrap;
 }
 .idRight {
   display: flex;

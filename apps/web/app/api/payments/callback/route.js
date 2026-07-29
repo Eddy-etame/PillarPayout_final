@@ -120,6 +120,29 @@ export async function POST(request) {
       return json({ ok: true, transactionId: tx.id, status: 'success' });
     }
     if (settled === 'failed' || settled === 'cancelled') {
+      // Record WHY before refunding, so /wallet can tell the player plainly
+      // instead of showing a bare "Échoué". Written from our own vocabulary —
+      // the operator's raw message is not shown to the player, but is kept for
+      // ops. Non-fatal: a refund must never depend on a note being saved.
+      try {
+        const { data: cur } = await admin
+          .from('payment_transactions')
+          .select('metadata')
+          .eq('id', tx.id)
+          .maybeSingle();
+        await admin
+          .from('payment_transactions')
+          .update({
+            metadata: {
+              ...(cur?.metadata || {}),
+              failureReason: 'Le transfert a été refusé par l’opérateur. Votre solde a été recrédité.',
+              operatorMessage: String(body?.message ?? body?.reason ?? '').slice(0, 200) || null,
+            },
+          })
+          .eq('id', tx.id);
+      } catch (e) {
+        console.error(`[payments] could not record failure reason for tx ${tx.id}:`, e?.message || e);
+      }
       const r = await refundWithdrawal(admin, tx.id);
       return json({ ok: true, transactionId: tx.id, status: 'failed', refunded: r.ok, newBalance: r.balance });
     }
