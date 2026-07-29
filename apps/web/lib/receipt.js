@@ -45,9 +45,31 @@
 // links, so a receipt whose only verification path is a tappable URL is a
 // receipt nobody will ever check.
 //
+// ----------------------------------------------------------------------------
+// A RECEIPT FOR A PAYMENT THAT NEVER HAPPENED IS A FORGERY WE SIGNED OURSELVES
+// ----------------------------------------------------------------------------
+// The note above says a forgeable receipt is worse than no receipt. The same
+// logic, one step further: a PERFECTLY SIGNED receipt for a simulated payout is
+// worse still, because nothing about it looks wrong. It verifies. It is exactly
+// the artefact a player is meant to trust, attesting to a transfer where no
+// franc left the building — and this product's whole trust claim rests on those
+// documents being true.
+//
+// This is not hypothetical. A production deploy carrying PAYMENTS_ALLOW_MOCK=1
+// settles withdrawals through the MOCK adapter while writing to the REAL wallet,
+// so every demo payout was minting a verifiable proof of payment. Hence the
+// guard in issueReceipt(): in production, if this deployment is allowed to mint
+// fake settlements, it may not mint receipts. Refuse, loudly, at the one choke
+// point BOTH call sites (settle.completeWithdrawal and /api/receipt/mint) pass
+// through, so no future caller can route around it.
+//
+// Development is deliberately exempt: `npm run dev` must still be able to walk
+// the receipt flow end to end.
+//
 // NEVER import this from client code (node:crypto + the signing secret).
 // ============================================================================
 import crypto from 'node:crypto';
+import { isMockAllowed } from './payments/providers.js';
 
 // ---------------------------------------------------------------------------
 // SECRET. Reuses FRAUD_HASH_SECRET if no dedicated one is set — same class of
@@ -75,6 +97,21 @@ function signingKey() {
 /** Can receipts be issued/verified at all in this environment? */
 export function receiptsEnabled() {
   return signingKey() != null;
+}
+
+/**
+ * True when this deployment settles payments for real, so a receipt it mints is
+ * a truthful record. False on a production deploy that is allowed to fake
+ * settlements (PAYMENTS_ALLOW_MOCK=1) — see the header note.
+ *
+ * Reads NODE_ENV at CALL time rather than reusing the module-level IS_PROD. Two
+ * reasons: server.mjs runs this after Next has loaded its env files, and a
+ * load-time constant here would make the guard untestable in-process (its two
+ * halves would disagree — one frozen at import, one live).
+ */
+export function settlementIsReal() {
+  if (process.env.NODE_ENV !== 'production') return true;
+  return !isMockAllowed();
 }
 
 const hmac = (domain, msg) =>
@@ -150,6 +187,10 @@ export function keyMatches(ref, given) {
  */
 export async function issueReceipt(admin, tx) {
   if (!receiptsEnabled()) return { ok: false, code: 'receipts_disabled' };
+  // A receipt asserts "we paid this". On a deploy that fakes settlements it
+  // would assert a payment that never happened — so refuse before signing
+  // anything. See the header note; this is the single choke point.
+  if (!settlementIsReal()) return { ok: false, code: 'simulated_settlement' };
   if (!admin || !tx?.id || !tx?.user_id) return { ok: false, code: 'bad_input' };
 
   const existing = await admin
@@ -224,4 +265,4 @@ export function durationMs(requestedAt, completedAt) {
   return Math.max(0, b - a);
 }
 
-export default { receiptsEnabled, makeRef, receiptKey, normalizeRef, keyMatches, issueReceipt, durationMs };
+export default { receiptsEnabled, settlementIsReal, makeRef, receiptKey, normalizeRef, keyMatches, issueReceipt, durationMs };

@@ -91,6 +91,16 @@ export async function POST(request) {
   }
 
   const issued = await issueReceipt(admin, tx);
+  // Honest, not vague (same rule as the 'not_completed' case above): on a demo
+  // deploy no money actually moved, so there is nothing to certify. Saying so is
+  // the only acceptable answer — a signed receipt here would be a forgery, and
+  // a bare 500 would read as a bug we might "fix" by issuing one.
+  if (!issued.ok && issued.code === 'simulated_settlement') {
+    return json(
+      { error: 'Ce retrait a été simulé en mode démonstration — aucun reçu ne peut être émis.', code: 'simulated_settlement' },
+      409
+    );
+  }
   if (!issued.ok) return json({ error: 'Impossible d’émettre le reçu.' }, 500);
 
   return json({

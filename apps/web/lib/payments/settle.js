@@ -136,7 +136,10 @@ export async function completeWithdrawal(admin, txId) {
   if (closed?.id) {
     try {
       const r = await issueReceipt(admin, closed);
-      if (!r.ok && r.code !== 'receipts_disabled') {
+      // 'receipts_disabled' (no signing secret) and 'simulated_settlement' (a
+      // demo deploy — see lib/receipt.js) are both EXPECTED states, not faults.
+      // Only a real failure to mint a receipt for a real payout is an error.
+      if (!r.ok && r.code !== 'receipts_disabled' && r.code !== 'simulated_settlement') {
         console.error(`[payments] receipt not issued for tx ${txId}: ${r.code}`);
       }
     } catch (e) {
