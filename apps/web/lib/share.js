@@ -31,6 +31,7 @@
 //   referralUrl(code)                 -> string   (/r/<code> ou domaine nu)
 //   buildWinShare({...})              -> payload
 //   buildInviteShare({...})           -> payload
+//   buildReceiptShare({...})          -> payload   (preuve de retrait)
 //   shareOrCopy(payload)              -> Promise<'shared'|'copied'|'cancelled'|'failed'>
 //   canNativeShare()                  -> boolean
 //
@@ -110,6 +111,48 @@ export function buildWinShare({ multiplier, payout, code, demo = false }) {
   return payload({ title: 'PillarPayout', text, url });
 }
 
+/**
+ * Le message d'un REÇU DE RETRAIT — la preuve la plus persuasive du produit.
+ *
+ * Un gain partagé prouve que le jeu paie en jetons. Un reçu prouve que
+ * l'argent SORT — c'est la seule objection qui compte sur ce marché, et c'est
+ * la seule chose qu'un ambassadeur peut envoyer sans avoir à être cru sur
+ * parole. Le message porte donc la DURÉE et la RÉFÉRENCE, et le lien reste le
+ * lien de parrainage : la preuve voyage attribuée, sinon l'ambassadeur travaille
+ * gratuitement.
+ *
+ * JAMAIS DE MONTANT. Ni ici, ni sur le document. Deux raisons qui vont dans le
+ * même sens : « payé en 6 minutes » est une preuve, « payé 45 000 FCFA » est une
+ * cible peinte sur le dos du joueur dans un groupe de 200 personnes ; et une
+ * somme datée publiée par un opérateur pré-licence est une pièce à conviction.
+ *
+ * L'adresse de vérification est écrite EN TOUTES LETTRES dans le texte, même si
+ * elle entre en concurrence avec le lien de parrainage pour le pouce : un reçu
+ * que personne ne peut contrôler n'est qu'une image, et le destinataire d'une
+ * capture d'écran n'a aucun lien cliquable — il doit pouvoir retaper l'adresse.
+ *
+ * @param {object} o
+ * @param {string} o.ref       la référence publique (« PP-4KD9F2X7 »)
+ * @param {string} o.duration  déjà formatée en toutes lettres (« 6 minutes »)
+ * @param {string} [o.code]    code de parrainage du joueur
+ */
+export function buildReceiptShare({ ref, duration, code }) {
+  const reference = String(ref || '').trim();
+  const delay = String(duration || '').trim();
+  // Sans référence il n'y a pas de preuve à partager — on ne bricole pas un
+  // message qui annonce un reçu inexistant, on retombe sur l'invitation.
+  if (!reference) return buildInviteShare({ code });
+
+  const url = referralUrl(code);
+  const origin = shareOrigin().replace(/^https?:\/\//, '');
+  const paid = delay ? `payé en ${delay}` : 'payé';
+  const text =
+    `J’ai retiré mes gains sur PillarPayout : ${paid}.\n\n` +
+    `Reçu n° ${reference} — vérifiable par n’importe qui sur ${origin}/recu ` +
+    `(aucun montant n’y figure).\n\n${PITCH}\n\nOuvre mon lien pour jouer :`;
+  return payload({ title: 'PillarPayout — reçu de retrait', text, url });
+}
+
 /** Le message d'INVITATION — pas de gain à raconter, juste le produit. */
 export function buildInviteShare({ code } = {}) {
   const url = referralUrl(code);
@@ -176,5 +219,6 @@ export default {
   canNativeShare,
   buildWinShare,
   buildInviteShare,
+  buildReceiptShare,
   shareOrCopy,
 };

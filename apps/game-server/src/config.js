@@ -83,7 +83,15 @@ export const config = {
   // MAX_ROUND_EXPOSURE — hard ceiling on the AGGREGATE payout the house settles
   //   across ALL players in one round. Stops a single whale (or a coordinated
   //   crowd) from draining the pot on one lucky tower. Tune to your liquidity.
-  maxRoundExposure: num(process.env.MAX_ROUND_EXPOSURE, 50000000),
+  //
+  //   THE DEFAULT IS DELIBERATELY SMALL. It used to be 50 000 000, which was
+  //   harmless while the number lived only in the engine — but this cap is now
+  //   PUBLISHED on /fairness as "no round can pay more than X". A missing env
+  //   var would therefore have posted a 50 000 000 FCFA promise against a
+  //   ~100 000 FCFA float: a 500x claim, dated and quotable, and unhonourable.
+  //   A default must fail SAFE. 50 000 is half the current float — deliberately
+  //   raise it via the env var as the float actually grows, never the reverse.
+  maxRoundExposure: num(process.env.MAX_ROUND_EXPOSURE, 50000),
 
   minBet: num(process.env.MIN_BET, 100),
   maxBet: num(process.env.MAX_BET, 100000),

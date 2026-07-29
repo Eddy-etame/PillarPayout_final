@@ -4,6 +4,8 @@ import Link from 'next/link';
 const LINKS = [
   { href: '/play', label: 'Jouer' },
   { href: '/fairness', label: 'Équité prouvable' },
+  // Public payout proof — measured withdrawal times and counts (never amounts).
+  { href: '/fairness#paiements', label: 'Délais de retrait' },
   { href: '/wallet', label: 'Dépôt & Retrait' },
   { href: '/profile', label: 'Mon compte' },
   { href: '/support', label: 'Support' },

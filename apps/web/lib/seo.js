@@ -219,6 +219,19 @@ export const ROUTES = {
     ogKicker: 'Rejoindre',
   },
 
+  '/recu': {
+    title: 'Vérifier un reçu de retrait',
+    ogTitle: 'Vérifier un reçu de retrait PillarPayout',
+    description:
+      'Quelqu’un vous a envoyé un reçu de retrait PillarPayout ? Recopiez sa référence et sa clé : nous confirmons s’il est authentique et en combien de temps le retrait a été payé. Aucun montant, aucun solde, aucune identité n’est affiché.',
+    keywords: ['vérifier un reçu', 'preuve de paiement', 'retrait payé', 'PillarPayout paie', 'reçu de retrait'],
+    index: true,
+    priority: 0.6,
+    changeFrequency: 'monthly',
+    breadcrumb: 'Vérifier un reçu',
+    ogKicker: 'Preuve de paiement',
+  },
+
   // --- Private / operational surfaces: crawlable but explicitly not indexed --
   '/profile': {
     title: 'Mon profil',

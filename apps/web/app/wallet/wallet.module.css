@@ -587,3 +587,134 @@
 @media (max-width: 480px) {
   .providers { grid-template-columns: 1fr; }
 }
+
+/* ==================== HISTORIQUE DES RETRAITS + REÇUS ====================
+   Sous le module de transaction, jamais à côté : on répond d'abord à « comment
+   je sors mon argent », ensuite à « qu'est-ce que ça a donné ». Chaque ligne
+   payée porte le DÉLAI (le seul chiffre publiable) et l'accès au reçu.
+   Le montant reste visible ICI — c'est l'écran privé du joueur, protégé par la
+   RLS. Il ne franchit jamais la frontière du document partageable. */
+.modules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s6);
+}
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s4);
+  padding-top: var(--pp-s5);
+  border-top: 1px solid var(--pp-hair);
+}
+.historyHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s2);
+}
+.historyTitle {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: var(--pp-text);
+}
+.historySub {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--pp-text-muted);
+  max-width: 44ch;
+}
+.historyLoading {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--pp-s5);
+}
+.historyEmpty {
+  padding: var(--pp-s5);
+  border: 1px dashed var(--pp-line);
+  border-radius: var(--pp-r);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--pp-text-muted);
+  background: rgba(236, 231, 221, 0.02);
+}
+.historyEmpty b {
+  color: var(--pp-gold);
+  font-weight: 600;
+}
+.histList {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.histRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pp-s4);
+  padding-block: var(--pp-s4);
+  border-top: 1px solid var(--pp-hair-soft);
+}
+.histRow:first-child {
+  border-top: none;
+}
+.histLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.histAmount {
+  font-family: var(--pp-font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--pp-text);
+}
+.histMeta {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--pp-text-dim);
+}
+.histRight {
+  display: flex;
+  align-items: center;
+  gap: var(--pp-s3);
+  flex: none;
+}
+.receiptBtn {
+  padding: 7px 12px;
+  border: 1px solid var(--pp-gold);
+  border-radius: var(--pp-r-pill);
+  background: transparent;
+  color: var(--pp-gold);
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--pp-fast) var(--pp-ease), color var(--pp-fast) var(--pp-ease);
+}
+.receiptBtn:hover:not(:disabled) {
+  background: var(--pp-gold);
+  color: var(--pp-void);
+}
+.receiptBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (max-width: 420px) {
+  .histRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--pp-s3);
+  }
+  .histRight {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

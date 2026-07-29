@@ -4,10 +4,12 @@
 // AURUM component library + tokens; screen-specific styling lives in the module.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { getSupabase } from '@/lib/supabase/client';
 import { useLocale } from '@/hooks/useLocale';
 import { formatMoney, formatAmount, depositMin, depositPresets } from '@/lib/locale';
+import { formatDuration } from '@/lib/format';
 import { Panel, Button, Tabs, Badge, Spinner, useToast } from '@/components/ui';
 import { Reveal, CountUp } from '@/components/motion/Reveal';
 import styles from './wallet.module.css';
@@ -116,6 +118,9 @@ function RechargeInner({ user, session, profile }) {
   const minDeposit = depositMin(loc);
   const [tab, setTab] = useState('deposit');
   const [balance, setBalance] = useState(Number(profile?.balance ?? 0));
+  // Bump après chaque demande de retrait : l'historique (et donc le reçu) doit
+  // apparaître sans que le joueur ait à recharger la page.
+  const [historyTick, setHistoryTick] = useState(0);
 
   useEffect(() => {
     if (profile?.balance != null) setBalance(Number(profile.balance));
@@ -200,32 +205,42 @@ function RechargeInner({ user, session, profile }) {
             </Reveal>
           </aside>
 
-          {/* ── Transaction module ── */}
-          <Reveal as="div" variant="up" delay={80} className={styles.module}>
-            <Tabs
-              full
-              value={tab}
-              onChange={setTab}
-              ariaLabel="Dépôt ou retrait"
-              items={[
-                { value: 'deposit', label: 'Dépôt' },
-                { value: 'withdraw', label: 'Retrait' },
-              ]}
-            />
-
-            {tab === 'deposit' ? (
-              <DepositForm
-                user={user}
-                balance={balance}
-                authedPost={authedPost}
-                refreshBalance={refreshBalance}
-                toast={toast}
-                loc={loc}
+          {/* ── Transaction module + historique des retraits ── */}
+          <div className={styles.modules}>
+            <Reveal as="div" variant="up" delay={80} className={styles.module}>
+              <Tabs
+                full
+                value={tab}
+                onChange={setTab}
+                ariaLabel="Dépôt ou retrait"
+                items={[
+                  { value: 'deposit', label: 'Dépôt' },
+                  { value: 'withdraw', label: 'Retrait' },
+                ]}
               />
-            ) : (
-              <WithdrawForm balance={balance} authedPost={authedPost} toast={toast} loc={loc} />
-            )}
-          </Reveal>
+
+              {tab === 'deposit' ? (
+                <DepositForm
+                  user={user}
+                  balance={balance}
+                  authedPost={authedPost}
+                  refreshBalance={refreshBalance}
+                  toast={toast}
+                  loc={loc}
+                />
+              ) : (
+                <WithdrawForm
+                  balance={balance}
+                  authedPost={authedPost}
+                  toast={toast}
+                  loc={loc}
+                  onRequested={() => setHistoryTick((t) => t + 1)}
+                />
+              )}
+            </Reveal>
+
+            <WithdrawalHistory user={user} authedPost={authedPost} toast={toast} loc={loc} tick={historyTick} />
+          </div>
         </div>
       </div>
     </section>
@@ -523,14 +538,163 @@ function ProviderSelect({ provider, setProvider, legend }) {
   );
 }
 
+/* ------------------------------------------------- Receipts: mint then open */
+// ============================================================================
+// LE REÇU — la preuve que le joueur emporte.
+//
+// Sur ce marché, la seule chose qu'un joueur ne peut pas vérifier avant de
+// déposer, c'est que l'argent RESSORT. Aucune promesse sur notre propre site ne
+// répond à ça : tous les sites morts avaient l'air honnêtes jusqu'au jour où les
+// retraits se sont arrêtés. La réponse est un document que le joueur possède et
+// qu'il envoie lui-même — référence, date, DÉLAI, clé vérifiable par n'importe
+// qui. Et JAMAIS de montant : « payé en 6 minutes » est une preuve, « payé
+// 45 000 FCFA » est une cible peinte sur le dos du joueur dans un groupe de 200
+// personnes (et, pour nous, une somme datée publiée avant licence).
+//
+// La clé est signée par le serveur : on la demande à /api/receipt/mint, on
+// n'invente rien côté client — un reçu qu'on pourrait fabriquer dans le
+// navigateur ne prouverait rien du tout.
+// ============================================================================
+function useReceiptOpener(authedPost, toast) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(null);
+
+  const open = useCallback(
+    async (reference) => {
+      if (!reference) return;
+      setBusy(String(reference));
+      try {
+        const r = await authedPost('/api/receipt/mint', { reference });
+        if (!r?.ref || !r?.key) throw new Error('Reçu indisponible pour l’instant.');
+        router.push(`/recu/${r.ref}?h=${r.key}`);
+      } catch (err) {
+        toast.error(err.message || 'Reçu indisponible pour l’instant.');
+        setBusy(null);
+      }
+    },
+    [authedPost, router, toast]
+  );
+
+  return { open, busy };
+}
+
+/* ------------------------------------------------- Withdrawal history + receipts */
+const WD_STATUS = {
+  success: { label: 'Payé', tone: 'mint' },
+  processing: { label: 'En cours', tone: 'gold' },
+  pending: { label: 'En attente', tone: 'gold' },
+  failed: { label: 'Échoué', tone: 'default' },
+  cancelled: { label: 'Annulé', tone: 'default' },
+};
+
+function histDate(d) {
+  try {
+    return new Date(d).toLocaleString('fr-CM', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function WithdrawalHistory({ user, authedPost, toast, loc, tick }) {
+  const [rows, setRows] = useState(null); // null = pas encore chargé
+  const { open, busy } = useReceiptOpener(authedPost, toast);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb || !user?.id) {
+      setRows([]);
+      return undefined;
+    }
+    let alive = true;
+    sb.from('payment_transactions')
+      .select('id, amount, status, created_at, updated_at')
+      .eq('user_id', user.id)
+      .eq('direction', 'withdrawal')
+      .order('created_at', { ascending: false })
+      .limit(12)
+      .then(({ data }) => {
+        if (alive) setRows(data || []);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, tick]);
+
+  return (
+    <Reveal as="section" variant="up" delay={140} className={styles.history}>
+      <div className={styles.historyHead}>
+        <h2 className={styles.historyTitle}>Vos retraits</h2>
+        <p className={styles.historySub}>
+          Chaque retrait payé produit un reçu que vous pouvez partager. Il montre
+          le délai, jamais le montant.
+        </p>
+      </div>
+
+      {rows === null ? (
+        <div className={styles.historyLoading}>
+          <Spinner />
+        </div>
+      ) : rows.length === 0 ? (
+        // Aucun retrait : on le dit franchement. Pas de faux délai, pas de
+        // « — » : la première preuve de paiement de PillarPayout n'existe pas
+        // encore, et c'est une invitation, pas une gêne.
+        <p className={styles.historyEmpty}>
+          Aucun retrait pour l’instant. Le premier que vous encaisserez vous
+          donnera un reçu vérifiable — <b>soyez le premier à le montrer</b>.
+        </p>
+      ) : (
+        <ul className={styles.histList}>
+          {rows.map((r) => {
+            const st = WD_STATUS[r.status] || WD_STATUS.pending;
+            const paid = r.status === 'success';
+            const ms = paid ? Date.parse(r.updated_at) - Date.parse(r.created_at) : 0;
+            return (
+              <li key={r.id} className={styles.histRow}>
+                <div className={styles.histLeft}>
+                  <span className={styles.histAmount}>{formatMoney(r.amount, loc)}</span>
+                  <span className={styles.histMeta}>
+                    {histDate(r.created_at)}
+                    {paid && Number.isFinite(ms) ? ` · traité en ${formatDuration(ms)}` : ''}
+                  </span>
+                </div>
+                <div className={styles.histRight}>
+                  <Badge tone={st.tone} dot={st.tone !== 'default'}>
+                    {st.label}
+                  </Badge>
+                  {paid && (
+                    <button
+                      type="button"
+                      className={styles.receiptBtn}
+                      onClick={() => open(r.id)}
+                      disabled={busy === String(r.id)}
+                    >
+                      {busy === String(r.id) ? 'Ouverture…' : 'Reçu →'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Reveal>
+  );
+}
+
 /* --------------------------------------------------------------- Withdrawal */
-function WithdrawForm({ balance, authedPost, toast, loc }) {
+function WithdrawForm({ balance, authedPost, toast, loc, onRequested }) {
   const [provider, setProvider] = useState('mtn');
   const [amount, setAmount] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState(null); // {reference, amount}
+  const [done, setDone] = useState(null); // {reference, amount, status}
+  const { open: openReceipt, busy: receiptBusy } = useReceiptOpener(authedPost, toast);
 
   const minWithdraw = depositMin(loc);
   const presets = depositPresets(loc);
@@ -556,7 +720,12 @@ function WithdrawForm({ balance, authedPost, toast, loc }) {
         amount: numAmount,
         phone: cleanPhone(phone),
       });
-      setDone({ reference: res?.reference ?? res?.transactionId, amount: numAmount });
+      setDone({
+        reference: res?.reference ?? res?.transactionId,
+        amount: numAmount,
+        status: res?.status || 'processing',
+      });
+      onRequested?.();
       toast.success('Demande de retrait envoyée.');
     } catch (err) {
       setError(err.message || 'La demande a échoué. Réessayez.');
@@ -574,21 +743,40 @@ function WithdrawForm({ balance, authedPost, toast, loc }) {
   };
 
   if (done) {
+    // Payé immédiatement → le reçu existe déjà. C'est LE moment où le joueur a
+    // envie de le montrer : proposer la preuve ici, pas trois écrans plus loin.
+    const paid = done.status === 'success';
     return (
       <Panel>
         <div className={styles.state}>
-          <div className={`${styles.statePulse} ${styles.pendingRing}`} aria-hidden="true" />
-          <Badge tone="gold" dot>
-            En traitement
+          <div
+            className={`${styles.statePulse} ${paid ? styles.successMark : styles.pendingRing}`}
+            aria-hidden="true"
+          >
+            {paid ? '✓' : ''}
+          </div>
+          <Badge tone={paid ? 'mint' : 'gold'} dot>
+            {paid ? 'Retrait payé' : 'En traitement'}
           </Badge>
-          <h2 className={styles.stateTitle}>Demande envoyée</h2>
+          <h2 className={styles.stateTitle}>{paid ? 'Argent envoyé' : 'Demande envoyée'}</h2>
           <p className={styles.stateText}>
             Votre retrait de <b className="pp-mono">{formatMoney(done.amount, loc)}</b> vers {providerMeta.name} (
-            <b className="pp-mono">{cleanPhone(phone)}</b>) est en cours de traitement. Vous serez crédité après
-            validation.
+            <b className="pp-mono">{cleanPhone(phone)}</b>){' '}
+            {paid
+              ? 'a été envoyé. Un reçu vérifiable a été émis — il indique le délai, jamais le montant.'
+              : 'est en cours de traitement. Vous serez crédité après validation.'}
           </p>
           {done.reference && <p className={styles.ref}>Réf. {done.reference}</p>}
           <div className={styles.stateActions}>
+            {paid && (
+              <Button
+                variant="gold"
+                onClick={() => openReceipt(done.reference)}
+                loading={receiptBusy === String(done.reference)}
+              >
+                Voir mon reçu
+              </Button>
+            )}
             <Button variant="ghost" onClick={reset}>
               Nouvelle demande
             </Button>

@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { grantDepositMatch } from '../bonus';
+import { issueReceipt } from '../receipt';
 
 function isInsufficient(error) {
   return String(error?.message || '').toLowerCase().includes('insufficient');
@@ -106,14 +107,43 @@ export async function debitWithdrawal(admin, { userId, amount, txId }) {
   return { ok: true, balance: Number(balance) };
 }
 
-/** Confirm a withdrawal payout succeeded. Balance was already debited; just close the row. Idempotent. */
+/**
+ * Confirm a withdrawal payout succeeded. Balance was already debited; just close
+ * the row. Idempotent.
+ *
+ * A completed payout also ISSUES A RECEIPT (lib/receipt) — the shareable proof
+ * the player owns, carrying the reference, the date and how long we took. It is
+ * minted here, at the exact moment of completion, because the duration must be
+ * frozen from the real timestamps and not recomputed later from a row whose
+ * updated_at any subsequent write would move.
+ *
+ * Best-effort on purpose: a payout that SUCCEEDED must never be reported as
+ * failed because a document could not be printed. If this throws (or the
+ * receipts migration is not applied yet), the payout still closes and
+ * /api/receipt/mint issues the receipt lazily the first time the player asks.
+ */
 export async function completeWithdrawal(admin, txId) {
-  await admin
+  const { data: closed } = await admin
     .from('payment_transactions')
     .update({ status: 'success' })
     .eq('id', txId)
     .eq('direction', 'withdrawal')
-    .eq('status', 'processing');
+    .eq('status', 'processing')
+    // No `amount` in this select list — the receipt path never reads one.
+    .select('id, user_id, created_at, updated_at')
+    .maybeSingle();
+
+  if (closed?.id) {
+    try {
+      const r = await issueReceipt(admin, closed);
+      if (!r.ok && r.code !== 'receipts_disabled') {
+        console.error(`[payments] receipt not issued for tx ${txId}: ${r.code}`);
+      }
+    } catch (e) {
+      console.error(`[payments] receipt issue threw for tx ${txId}:`, e?.message || e);
+    }
+  }
+
   return { ok: true, status: 'success' };
 }
 

@@ -1,0 +1,472 @@
+/* ============================================================================
+   REÇU DE RETRAIT — le document.
+   ----------------------------------------------------------------------------
+   Ce composant a un seul juge : une capture d'écran WhatsApp, vue en vignette,
+   sur un Android d'entrée de gamme, par quelqu'un qui ne connaît pas le produit.
+   Trois conséquences sur le dessin :
+
+     1. HIÉRARCHIE BRUTALE. La durée est en type monumental (la seule chose
+        lisible à 120 px de large), le reste descend en micro-typo mono. Un
+        document se lit d'un coup d'œil ou ne se lit pas.
+     2. ÇA DOIT AVOIR L'AIR ÉMIS, PAS AFFICHÉ. Bord supérieur en filet d'or,
+        encoches latérales et pointillé de ticket, cachet « VÉRIFIÉ » incliné,
+        chiffres en IBM Plex Mono. Rien qui ressemble à une notification.
+     3. LE FOND EST OPAQUE ET SOMBRE. Pas de dégradé animé derrière : une
+        capture doit rendre la même chose sur tous les téléphones, et les
+        encoches sont remplies avec la couleur exacte de la page.
+
+   Le cadre qui voyage (.doc) ne contient AUCUN bouton — comme CashoutFlash,
+   les actions vivent en dessous pour que la publicité reste propre.
+   ========================================================================== */
+
+.page {
+  /* Le reçu est rendu SANS chrome de site (voir SiteChrome) : la page occupe
+     tout l'écran, et le document est la seule chose dessus. */
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pp-s5);
+  padding-block: var(--pp-s6) var(--pp-s8);
+  /* Marges latérales indispensables : le document a des encoches qui débordent
+     de son cadre, et sur 390 px un ticket collé aux bords de l'écran a l'air
+     d'une erreur d'affichage, pas d'une pièce émise. */
+  padding-inline: var(--pp-s5);
+  /* Fond volontairement neutre et opaque : la vignette doit être identique
+     partout, et les encoches du ticket sont peintes avec cette couleur. */
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 176, 32, 0.06), transparent 60%),
+    var(--pp-void);
+}
+
+/* ============================== LE DOCUMENT ============================== */
+.doc {
+  position: relative;
+  width: min(100%, 420px);
+  background: var(--pp-panel);
+  border: 1px solid var(--pp-line);
+  border-radius: 4px; /* un document n'est pas une carte : presque pas d'arrondi */
+  box-shadow: var(--pp-shadow-2);
+  overflow: hidden;
+  isolation: isolate;
+}
+/* Le filet d'or du haut — l'équivalent imprimé d'un en-tête officiel. */
+.doc::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--pp-gold-grad-h);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--pp-s3);
+  padding: var(--pp-s5) var(--pp-s5) var(--pp-s4);
+  border-bottom: 1px solid var(--pp-hair);
+}
+.headMark {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex: none;
+}
+.headText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wordmark {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  color: var(--pp-text);
+  line-height: 1;
+}
+.docKind {
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--pp-gold);
+}
+
+/* ---- Le cachet : incliné, ajouré, imprimé par-dessus le document ---- */
+.stamp {
+  position: absolute;
+  top: 74px;
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 11px 6px;
+  border: 1.5px solid var(--pp-gold);
+  border-radius: 3px;
+  transform: rotate(-11deg);
+  color: var(--pp-gold);
+  background: rgba(255, 176, 32, 0.05);
+  box-shadow: 0 0 22px rgba(255, 176, 32, 0.14);
+}
+.stampWord {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  line-height: 1;
+}
+.stampSub {
+  font-family: var(--pp-font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+/* ---- La durée : le seul chiffre publiable, donc le chiffre monumental ---- */
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s2);
+  padding: var(--pp-s6) var(--pp-s5) var(--pp-s5);
+}
+.heroLabel {
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+}
+.heroValue {
+  font-family: var(--pp-font-mono);
+  font-weight: 600;
+  font-size: clamp(52px, 15vw, 68px);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: var(--pp-text);
+  background: var(--pp-gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.heroNote {
+  font-size: 12.5px;
+  color: var(--pp-text-muted);
+  line-height: 1.5;
+  max-width: 34ch;
+}
+
+/* ---- La ligne pointillée + les encoches : le vocabulaire du ticket ---- */
+.tear {
+  position: relative;
+  height: 1px;
+  margin: 0 var(--pp-s5);
+  background-image: linear-gradient(90deg, var(--pp-line) 0 6px, transparent 6px 12px);
+  background-size: 12px 1px;
+}
+.tear::before,
+.tear::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--pp-void);
+  border: 1px solid var(--pp-line);
+  transform: translateY(-50%);
+}
+.tear::before {
+  left: calc(-1 * var(--pp-s5) - 9px);
+}
+.tear::after {
+  right: calc(-1 * var(--pp-s5) - 9px);
+}
+
+/* ---- Les lignes du document ---- */
+.rows {
+  display: flex;
+  flex-direction: column;
+  padding: var(--pp-s4) var(--pp-s5) var(--pp-s2);
+  margin: 0;
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pp-s4);
+  padding-block: 9px;
+}
+.row + .row {
+  border-top: 1px solid var(--pp-hair-soft);
+}
+.rowKey {
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+  white-space: nowrap;
+}
+.rowVal {
+  font-family: var(--pp-font-mono);
+  font-size: 13.5px;
+  color: var(--pp-text);
+  text-align: right;
+  word-break: break-all;
+  margin: 0;
+}
+.rowValStrong {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--pp-gold-hot);
+}
+
+/* ---- L'absence de montant, dite à voix haute ---- */
+.noAmount {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pp-s2);
+  margin: var(--pp-s3) var(--pp-s5) 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--pp-line);
+  border-radius: var(--pp-r-xs);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--pp-text-muted);
+  background: rgba(236, 231, 221, 0.02);
+}
+.noAmountMark {
+  font-family: var(--pp-font-mono);
+  font-size: 12px;
+  color: var(--pp-gold);
+  line-height: 1.3;
+}
+
+/* ---- Le pied : l'adresse de vérification, retapable depuis une capture ----
+   UNE seule ligne, centrée, en or. Elle porte à la fois le domaine (la
+   publicité) et le chemin de vérification (la preuve) : deux lignes séparées
+   répétaient « pillarpayout.com » deux fois et diluaient la seule information
+   que le destinataire doit pouvoir retaper. */
+.foot {
+  display: block;
+  margin-top: var(--pp-s4);
+  padding: var(--pp-s4) var(--pp-s5);
+  border-top: 1px solid var(--pp-hair);
+  background: rgba(0, 0, 0, 0.22);
+  text-align: center;
+}
+.footCheck {
+  display: block;
+  font-family: var(--pp-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+  margin-bottom: 5px;
+}
+.footDomain {
+  display: block;
+  font-family: var(--pp-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--pp-gold);
+  word-break: break-all;
+}
+
+/* ============================== ACTIONS ============================== */
+/* Hors du document, comme le bouton de CashoutFlash : la preuve qui voyage ne
+   doit jamais être encombrée par de l'interface. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s3);
+  width: min(100%, 420px);
+}
+.actionsNote {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--pp-text-dim);
+  text-align: center;
+}
+
+/* Le verdict, pour le VISITEUR : c'est la phrase qui vend le produit, pas une
+   légende. Elle doit se lire avant les boutons. */
+.verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pp-s3);
+  padding: 12px 14px;
+  border: 1px solid rgba(37, 244, 192, 0.28);
+  border-radius: var(--pp-r-sm);
+  background: rgba(37, 244, 192, 0.05);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pp-text);
+}
+.verdict b {
+  color: var(--pp-win);
+  font-weight: 600;
+}
+.verdictMark {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--pp-win);
+}
+.actionsLinks {
+  display: flex;
+  justify-content: center;
+  gap: var(--pp-s3);
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+}
+.actionsLinks a {
+  color: var(--pp-text-muted);
+  transition: color var(--pp-fast) var(--pp-ease);
+}
+.actionsLinks a:hover {
+  color: var(--pp-gold);
+}
+.backLink {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+  text-align: center;
+  transition: color var(--pp-fast) var(--pp-ease);
+}
+.backLink:hover {
+  color: var(--pp-gold);
+}
+
+/* ============================== ÉTATS ============================== */
+.state {
+  width: min(100%, 420px);
+  /* Centré verticalement (et pas collé en haut d'un écran vide) : un état
+     d'erreur isolé en haut d'une page noire a l'air d'un plantage.
+     `margin-block: auto` plutôt que `justify-content` sur le parent — le
+     document, lui, dépasse souvent la hauteur de l'écran et ne doit jamais
+     être rogné par le haut. */
+  margin-block: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pp-s4);
+  padding: var(--pp-s7) var(--pp-s5);
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-r);
+  background: var(--pp-panel);
+  text-align: center;
+}
+.stateTitle {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  color: var(--pp-text);
+}
+.stateText {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--pp-text-muted);
+  max-width: 38ch;
+}
+
+/* ============================== VÉRIFICATEUR ============================== */
+.verifier {
+  width: min(100%, 460px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s5);
+}
+.verifierHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s3);
+}
+.eyebrow {
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--pp-gold);
+}
+.title {
+  font-family: var(--pp-font-display);
+  font-weight: 700;
+  font-size: clamp(30px, 8vw, 42px);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  color: var(--pp-text);
+}
+.lede {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--pp-text-muted);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s4);
+  padding: var(--pp-s5);
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-r);
+  background: var(--pp-panel);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pp-s2);
+}
+.fieldLabel {
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--pp-text-dim);
+}
+.input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-r-sm);
+  background: var(--pp-panel-2);
+  color: var(--pp-text);
+  font-family: var(--pp-font-mono);
+  font-size: 16px; /* 16px : en dessous, iOS zoome sur le focus */
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: border-color var(--pp-fast) var(--pp-ease);
+}
+.input::placeholder {
+  color: var(--pp-text-dim);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--pp-gold);
+}
+.formError {
+  font-size: 12.5px;
+  color: var(--pp-crash);
+}
+.explain {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--pp-text-dim);
+}
+.explain b {
+  color: var(--pp-text-muted);
+  font-weight: 600;
+}
