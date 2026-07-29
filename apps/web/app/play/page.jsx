@@ -164,7 +164,21 @@ export default function Play() {
 
   // Locale-driven money formatter + quick-pick ladder (purchasing-power scaled).
   const money = useCallback((n) => formatMoney(n, loc), [loc]);
-  const quicks = useMemo(() => betPresets(loc), [loc]);
+  // Quick-picks, never offering a stake the server would refuse.
+  //
+  // The ladder is a market constant (100 / 500 / 1 000 / 2 500 …) while the real
+  // ceiling now rides the bankroll (MAX_BET = 1% of HOUSE_FLOAT). Left unfiltered
+  // the panel happily showed a 10 000 chip that came back "Bet must be between
+  // 100 and 1 000" — the worst possible first impression, because the product
+  // itself invited the tap. Offer only what can actually be staked; if the
+  // ceiling lands between rungs, keep the ceiling itself as the top chip so the
+  // maximum is always one tap away.
+  const quicks = useMemo(() => {
+    const ceiling = g.limits?.maxBet ?? loc.maxBet ?? Infinity;
+    const within = betPresets(loc).filter((v) => v <= ceiling);
+    if (Number.isFinite(ceiling) && !within.includes(ceiling)) within.push(ceiling);
+    return within.sort((a, b) => a - b);
+  }, [loc, g.limits?.maxBet]);
   const setAmt = useCallback((v) => {
     editedRef.current = true;
     setAmount(v);

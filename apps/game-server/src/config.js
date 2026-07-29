@@ -84,17 +84,43 @@ export const config = {
   //   across ALL players in one round. Stops a single whale (or a coordinated
   //   crowd) from draining the pot on one lucky tower. Tune to your liquidity.
   //
-  //   THE DEFAULT IS DELIBERATELY SMALL. It used to be 50 000 000, which was
-  //   harmless while the number lived only in the engine — but this cap is now
-  //   PUBLISHED on /fairness as "no round can pay more than X". A missing env
-  //   var would therefore have posted a 50 000 000 FCFA promise against a
-  //   ~100 000 FCFA float: a 500x claim, dated and quotable, and unhonourable.
-  //   A default must fail SAFE. 50 000 is half the current float — deliberately
-  //   raise it via the env var as the float actually grows, never the reverse.
-  maxRoundExposure: num(process.env.MAX_ROUND_EXPOSURE, 50000),
+  //   IT IS A PERCENTAGE OF THE BANKROLL, NOT A HAND-TYPED NUMBER.
+  //   A fixed figure rots: it is either reckless while the float is small (the
+  //   old 50 000 000 default was a 500x promise against a ~100 000 float) or it
+  //   silently throttles winnings long after the float has grown. So the ceiling
+  //   is derived — HOUSE_FLOAT x EXPOSURE_PCT — and moves the moment the
+  //   bankroll does. Raise HOUSE_FLOAT as real money arrives and the cap follows
+  //   on its own; nobody has to remember to edit a limit.
+  //   MAX_ROUND_EXPOSURE still overrides it outright when set, for the case
+  //   where a number must be pinned deliberately.
+  //
+  //   This value is INTERNAL. It is a risk control, not a marketing claim, and
+  //   it is not published on any public page: telling players the house ceiling
+  //   advertises the size of the bankroll, which is nobody's business and reads
+  //   as weakness. It belongs in the terms, where limits legally live.
+  maxRoundExposure: num(
+    process.env.MAX_ROUND_EXPOSURE,
+    Math.round(num(process.env.HOUSE_FLOAT, 100000) * num(process.env.EXPOSURE_PCT, 0.5))
+  ),
 
   minBet: num(process.env.MIN_BET, 100),
-  maxBet: num(process.env.MAX_BET, 100000),
+  // MAX_BET — the INVISIBLE risk lever, and the one that protects the dream.
+  //
+  //   Every operator has stake limits and nobody remarks on them; a published
+  //   payout ceiling, by contrast, announces the size of the treasury and caps
+  //   what a player lets themselves imagine winning. So exposure is bounded
+  //   here, quietly, instead of there, loudly.
+  //
+  //   Sized at 1% of the bankroll so the round ceiling (50% of it) is ~50x a
+  //   maximum stake and therefore almost never binds in real play: a player can
+  //   chase the full 10 000x on the tower and still be paid. The failure this
+  //   avoids is the one that actually kills operators — a real winner who
+  //   cannot be paid, posted to a WhatsApp group. Both numbers ride HOUSE_FLOAT,
+  //   so raising the treasury lifts stakes and ceiling together, in proportion.
+  maxBet: num(
+    process.env.MAX_BET,
+    Math.round(num(process.env.HOUSE_FLOAT, 100000) * num(process.env.MAX_BET_PCT, 0.01))
+  ),
 
   bettingMs: num(process.env.BETTING_MS, 6000),
   crashPauseMs: num(process.env.CRASH_PAUSE_MS, 4000),

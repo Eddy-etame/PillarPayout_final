@@ -154,20 +154,19 @@ export default function PayoutProof({ maxRoundExposure }) {
           </p>
         )}
 
-        {/* ── Bounded solvency — the disclosed cap, read from the engine ── */}
-        <Reveal className={s.payoutBound} variant="pp-reveal--up">
-          <span className={s.payoutK}>Solvabilité bornée</span>
-          <p className={s.payoutBoundV}>
-            Aucun tour ne peut payer plus de{' '}
-            <b className="pp-gold-text">{formatFCFA(maxRoundExposure)}</b>.
-          </p>
-          <p className={s.payoutBoundSub}>
-            C&apos;est le plafond d&apos;exposition que le moteur applique au règlement de chaque
-            tour, tous joueurs confondus. Il ne modifie aucun point de crash — il borne uniquement
-            ce que la maison peut devoir en une fois. Notre risque par tour est plafonné, et le
-            plafond est public.
-          </p>
-        </Reveal>
+        {/* THE HOUSE CEILING IS NOT PUBLISHED HERE — deliberately removed.
+            It used to render "aucun tour ne peut payer plus de X FCFA". The
+            intent was bounded-solvency reassurance; the effect was the opposite.
+            A payout ceiling is a direct read on the size of the bankroll, so
+            printing it tells every visitor — and every competitor, and every
+            influencer deciding whether this looks like a real operator — exactly
+            how small the treasury is. It also caps what a player lets themselves
+            imagine winning, which is the one feeling this product sells.
+            The limit still EXISTS and is still enforced at settlement; it is
+            disclosed in the terms, where trading limits legally belong, instead
+            of being a headline on the trust page. Silence about an internal risk
+            control is not a claim — but a published ceiling is, and it was one
+            that made us look poorer and smaller than the game deserves. */}
 
         <p className={s.note}>
           Nous publions des <b>durées</b> et des <b>comptes</b>. Jamais de montants : ni solde, ni
