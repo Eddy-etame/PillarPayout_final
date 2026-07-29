@@ -91,3 +91,12 @@ temp/
 render.env
 *.env
 !*.env.example
+
+# Local seeding / QA scratch artifacts. seed.session.json holds a LIVE Supabase
+# access_token + refresh_token — a single `git add .` would publish a working
+# credential. Never commit these.
+seed.session.json
+*.session.json
+*.tmp.mjs
+*.tmp.py
+shot_auth*

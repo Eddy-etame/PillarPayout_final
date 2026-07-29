@@ -151,6 +151,55 @@
   text-align: center;
 }
 
+/* ---- Partage invité -----------------------------------------------------
+   Une rangée discrète SOUS le bloc d'inscription. Elle ne doit jamais lire
+   comme une deuxième offre : pas de fond doré, pas de bouton plein — un
+   contour, une phrase, une cible de 44px. */
+.shareRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pp-s3);
+  flex-wrap: wrap;
+  margin-top: var(--pp-s2);
+  padding-top: var(--pp-s3);
+  border-top: 1px solid var(--pp-hair);
+}
+.shareNote {
+  flex: 1 1 190px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--pp-text-dim);
+}
+.shareBtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-r-pill);
+  background: var(--pp-panel-2);
+  color: var(--pp-text-muted);
+  font-family: var(--pp-font-display);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease;
+}
+.shareBtn:hover { border-color: rgba(255, 176, 32, 0.5); color: var(--pp-gold); }
+.shareBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
+
+@media (max-width: 420px) {
+  /* Stacked, but the note must NOT keep `flex: 1 1 190px` here — in a column
+     that grow factor stretched it down the whole modal and left ~180px of dead
+     air above the button (seen at 390×844). */
+  .shareRow { flex-direction: column; align-items: stretch; gap: var(--pp-s2); }
+  .shareNote { flex: 0 0 auto; }
+  .shareBtn { justify-content: center; }
+}
+
 .alertErr,
 .alertOk {
   display: flex;

@@ -286,6 +286,21 @@
   color: var(--pp-text-dim);
   overflow-wrap: anywhere;
 }
+/* Porte d'entrée du tableau de bord ambassadeur (clics, filleuls, gains). */
+.refMore {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--pp-font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--pp-gold-hot);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 176, 32, 0.28);
+  align-self: flex-start;
+  transition: border-color var(--pp-fast) var(--pp-ease);
+}
+.refMore:hover { border-bottom-color: var(--pp-gold); }
 
 /* right column — two big referral figures + hairline list */
 .refRight {

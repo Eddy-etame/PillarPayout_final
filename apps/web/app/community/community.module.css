@@ -73,20 +73,8 @@
   text-transform: uppercase;
   color: var(--pp-text-dim);
 }
-/* the demo marker rides the label so it is never separated from the figure */
-.demoFlag {
-  display: block;
-  margin-top: 3px;
-  font-family: var(--pp-font-mono);
-  font-style: normal;
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  color: var(--pp-crash);
-  text-transform: uppercase;
-}
-.band[data-demo] .bandValue {
-  opacity: 0.72;
-}
+/* (the demo-dataset marker lived here; there is no demo dataset any more —
+   every figure in this band is a live sum of the contributions ledger) */
 .bandValue {
   font-family: var(--pp-font-mono);
   font-weight: 600;
@@ -97,6 +85,20 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+/* Word form of the headline figure (no goal open yet) — same gold, softer size
+   so a sentence does not have to behave like a numeral. */
+.bandWord {
+  font-family: var(--pp-font-display);
+  font-size: clamp(24px, 3.6vw, 38px);
+  letter-spacing: -0.025em;
+}
+.bandNote {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--pp-text-muted);
+  max-width: 44ch;
 }
 .bandStats {
   display: grid;
@@ -539,6 +541,18 @@
   color: var(--pp-text-muted);
 }
 .emptyIcon { color: var(--pp-text-dim); }
+/* The empty state is the state this page is in until Eddy creates the first
+   goal — so it gets a real headline, not a shrug in muted grey. */
+.emptyTitle {
+  margin: 0;
+  font-family: var(--pp-font-display);
+  font-size: clamp(19px, 3.2vw, 25px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--pp-text);
+  max-width: 22ch;
+}
+.empty p:not(.emptyTitle) { max-width: 46ch; line-height: 1.6; }
 .center { display: flex; flex-direction: column; align-items: center; gap: var(--pp-s3); padding: var(--pp-s7); }
 
 /* ---- skeleton -------------------------------------------------------- */

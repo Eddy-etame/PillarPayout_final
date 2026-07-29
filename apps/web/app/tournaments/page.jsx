@@ -103,13 +103,23 @@ export default function TournamentsPage() {
 
     const all = allRes.data || [];
     const totalTournaments = all.length;
-    const completed = all.filter((t) => t.status === 'completed').length;
-    const prizes = all.reduce((s, t) => s + num(t.total_prize_pool), 0);
+    const completedList = all.filter((t) => t.status === 'completed');
+    const completed = completedList.length;
+    // "Distribué" means DISTRIBUTED. Summing every pool — including the
+    // guaranteed cagnotte of a tournament that has not started — printed a
+    // seven-figure "distribué en cagnottes" before a single franc had been
+    // paid out. Only finished tournaments count toward that number; money
+    // still on the table is reported separately, as money still on the table.
+    const prizes = completedList.reduce((s, t) => s + num(t.total_prize_pool), 0);
+    const atStake = all
+      .filter((t) => t.status === 'registration' || t.status === 'active')
+      .reduce((s, t) => s + num(t.total_prize_pool), 0);
     const totalParts = (partsRes.data || []).length;
     setStats({
       totalTournaments,
       completed,
       prizes,
+      atStake,
       avg: totalTournaments ? totalParts / totalTournaments : 0,
     });
     setLoading(false);
@@ -175,9 +185,11 @@ export default function TournamentsPage() {
       e.biggestWin = Math.max(e.biggestWin, num(p.biggest_win));
       map.set(key, e);
     }
+    // Everyone actually enrolled is listed, including at score 0 — a player who
+    // has just paid to enter must be able to find themselves. Filtering them
+    // out made the board read "empty" to the very people who had joined.
     return [...map.values()]
-      .filter((e) => e.totalBets > 0 || e.score > 0)
-      .sort((a, b) => b.score - a.score || b.totalWon - a.totalWon)
+      .sort((a, b) => b.score - a.score || b.totalWon - a.totalWon || a.username.localeCompare(b.username))
       .map((e, i) => ({ ...e, rank: i + 1 }));
   }, [participants]);
 
@@ -345,12 +357,27 @@ export default function TournamentsPage() {
       ) : visibleTournaments.length > 0 ? (
         <div className={styles.list}>{visibleTournaments.map(renderRow)}</div>
       ) : (
+        // Honest: no tournament is open, and we do not promise a schedule we
+        // have not built yet. Inviting: the tower is playable right now.
         <div className={styles.empty}>
           <span className={styles.emptyMark} aria-hidden="true">
             🏆
           </span>
-          <p>Aucun tournoi ouvert pour le moment.</p>
-          <p className={styles.emptySub}>Reviens bientôt — de nouveaux tournois arrivent chaque semaine.</p>
+          <p>
+            {tournaments.length > 0
+              ? 'Aucun tournoi ouvert dans cette catégorie.'
+              : 'Aucun tournoi ouvert — pour l’instant.'}
+          </p>
+          <p className={styles.emptySub}>
+            {tournaments.length > 0
+              ? 'Change de filtre pour voir les autres tournois ouverts.'
+              : 'Le premier s’affichera ici dès son ouverture, avec sa cagnotte, son compte à rebours et le nombre de places réellement prises. En attendant, la tour est ouverte.'}
+          </p>
+          {tournaments.length === 0 && (
+            <Link href="/play" className="pp-btn pp-btn--gold pp-btn--sm" style={{ marginTop: 'var(--pp-s3)' }}>
+              Jouer maintenant
+            </Link>
+          )}
         </div>
       )}
     </>
@@ -401,7 +428,16 @@ export default function TournamentsPage() {
         🎯
       </span>
       <p>Tu n’as encore rejoint aucun tournoi.</p>
-      <p className={styles.emptySub}>Rejoins un tournoi ouvert pour commencer à concourir.</p>
+      <p className={styles.emptySub}>
+        {tournaments.length > 0
+          ? 'Il y en a un d’ouvert en ce moment — ton score, ton rang et tes gains s’afficheront ici dès l’inscription.'
+          : 'Dès qu’un tournoi ouvre, il apparaît dans l’onglet Tournois. Ton score et ton rang se suivent ensuite ici.'}
+      </p>
+      {tournaments.length > 0 && (
+        <button type="button" className="pp-btn pp-btn--gold pp-btn--sm" style={{ marginTop: 'var(--pp-s3)' }} onClick={() => setTab('active')}>
+          Voir les tournois ouverts
+        </button>
+      )}
     </div>
   );
 
@@ -467,8 +503,11 @@ export default function TournamentsPage() {
           <span className={styles.emptyMark} aria-hidden="true">
             📈
           </span>
-          <p>Pas encore de données de classement.</p>
-          <p className={styles.emptySub}>Le classement se remplit à la fin des tournois.</p>
+          <p>Le classement est vide — personne n’est encore inscrit.</p>
+          <p className={styles.emptySub}>
+            Chaque joueur qui rejoint un tournoi apparaît ici immédiatement, puis monte au fil de ses parties.
+            La première ligne est encore libre.
+          </p>
         </div>
       )}
     </>
@@ -507,6 +546,15 @@ export default function TournamentsPage() {
                 <span className={styles.headStatKey}>Distribué en cagnottes</span>
                 <CountUp className={`${styles.headStatVal} pp-mono`} value={stats.prizes} duration={1500} format={formatNumber} />
                 <span className={styles.headStatUnit}>FCFA au total</span>
+              </>
+            ) : stats.atStake > 0 ? (
+              <>
+                <span className={styles.headStatKey}>En jeu maintenant</span>
+                <CountUp className={`${styles.headStatVal} pp-mono`} value={stats.atStake} duration={1500} format={formatNumber} />
+                <span className={styles.headStatUnit}>
+                  FCFA de cagnotte ouverte — rien n’a encore été distribué, le total payé s’affichera ici
+                  au franc près.
+                </span>
               </>
             ) : (
               <>

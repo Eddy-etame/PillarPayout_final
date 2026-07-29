@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase/client';
 import { ageFromDob, isAdultDob } from '@/lib/validation';
 import { reportSignal, applyReferral } from '@/lib/fingerprint';
+import { sendAttribution } from '@/lib/attribution';
 import { useAuth } from '@/hooks/useAuth';
 import { Tabs, Input, Button, Badge, useToast } from '@/components/ui';
 import { Reveal } from '@/components/motion/Reveal';
@@ -106,10 +107,24 @@ function AuthPage() {
         localStorage.setItem(REF_STORAGE_KEY, fromUrl);
       } catch {}
     } else {
+      let saved = '';
       try {
-        const saved = localStorage.getItem(REF_STORAGE_KEY);
-        if (saved) setReferral(saved);
+        saved = localStorage.getItem(REF_STORAGE_KEY) || '';
       } catch {}
+      // Repli sur le cookie posé par /r/<code> : un joueur venu d'un lien
+      // WhatsApp qui navigue (accueil → jouer → inscription) perdait sinon son
+      // parrain dès que ?ref= disparaissait de l'URL.
+      if (!saved && typeof document !== 'undefined') {
+        const m = document.cookie.match(/(?:^|;\s*)pp_ref=([^;]+)/);
+        if (m) {
+          try {
+            saved = decodeURIComponent(m[1]);
+          } catch {
+            saved = m[1];
+          }
+        }
+      }
+      if (saved) setReferral(saved);
     }
   }, [searchParams]);
 
@@ -162,6 +177,12 @@ function AuthPage() {
     const ref = referral.trim();
     reportSignal(kind);
     if (ref) applyReferral(ref);
+    // Attribution : on envoie le PREMIER CONTACT mémorisé (campagne, click id
+    // publicitaire, code ambassadeur du lien) à l'instant même où la session
+    // existe, pour qu'il soit écrit CÔTÉ SERVEUR sur le profil. Sans cet appel
+    // ici, l'attribution attendrait le prochain montage de <Attribution/> — et
+    // une inscription abandonnée en route ne serait rattachée à rien.
+    sendAttribution();
     try {
       localStorage.removeItem(REF_STORAGE_KEY);
     } catch {}

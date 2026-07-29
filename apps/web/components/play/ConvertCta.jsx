@@ -8,6 +8,14 @@
 // creates their account without leaving the game; a link falls back to the full
 // /auth screen. Assertive but classy: never blocks demo play, always offers a
 // "keep playing demo" out. Money amounts arrive pre-formatted (locale-correct).
+//
+// THE GUEST SHARE. A guest who declines the account is not a dead end — they
+// are still a person with a WhatsApp group. The share row at the foot lets them
+// pass the link on without signing up. Two rules it will not bend:
+//   • it is a FOOTER, never a competing call to action — signup stays the offer;
+//   • the message it writes says DÉMO, in words, inside the text the recipient
+//     actually reads. A guest has no referral code, so the link is the bare
+//     domain marked ?src=partage — we never mint a code that doesn't exist.
 // ============================================================================
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -16,6 +24,7 @@ import { reportSignal } from '@/lib/fingerprint';
 import { track } from '@/lib/analytics';
 import { demoCopy, dialFor, authErrMsg } from '@/lib/demo';
 import { isAdultDob, AGE_STORAGE } from '@/lib/validation';
+import { buildWinShare, canNativeShare, shareOrCopy } from '@/lib/share';
 import { Modal, Button, Badge, useToast } from '@/components/ui';
 import styles from './convert.module.css';
 
@@ -40,7 +49,7 @@ const DIAL_CODES = [
 const toE164 = (dial, national) =>
   `${dial}${String(national).replace(/[^\d]/g, '').replace(/^0+/, '')}`;
 
-export default function ConvertCta({ open, variant = 'win', amount = '', loc, onClose, onConverted }) {
+export default function ConvertCta({ open, variant = 'win', amount = '', mult = '', loc, onClose, onConverted }) {
   const dc = demoCopy(loc);
   const toast = useToast();
 
@@ -131,6 +140,20 @@ export default function ConvertCta({ open, variant = 'win', amount = '', loc, on
     track('demo_cta_converted', { variant, country: loc?.country, currency: loc?.currency });
     toast.success(dc.welcome);
     onConverted?.();
+  };
+
+  // Le partage invité. `demo: true` n'est pas un drapeau d'interface : il change
+  // le TEXTE ENVOYÉ, qui est la seule chose que le destinataire verra jamais.
+  const shareDemo = async () => {
+    const payload = buildWinShare({
+      multiplier: variant === 'win' ? mult : '',
+      payout: variant === 'win' ? amount : '',
+      demo: true,
+    });
+    track('share_guest_click', { variant, native: canNativeShare() });
+    const result = await shareOrCopy(payload, { where: 'convert_cta' });
+    if (result === 'copied') toast.success('Message et lien copiés — collez-les sur WhatsApp.');
+    else if (result === 'failed') toast.error('Partage impossible sur cet appareil.');
   };
 
   const dialOptions = useMemo(() => {
@@ -257,6 +280,27 @@ export default function ConvertCta({ open, variant = 'win', amount = '', loc, on
             </button>
           </div>
           <p className={styles.legal}>{dc.legal}</p>
+        </div>
+
+        {/* ---- Partage invité ----
+               Sous le bloc d'inscription, pas à côté : c'est une sortie de
+               secours pour la croissance, pas une deuxième offre. Le libellé dit
+               « gains démo » et le message envoyé le dit aussi. */}
+        <div className={styles.shareRow}>
+          <span className={styles.shareNote}>
+            {variant === 'win'
+              ? 'Ces gains sont des gains démo — mais le lien, lui, est bien réel.'
+              : 'Vous pouvez déjà faire découvrir le jeu autour de vous.'}
+          </span>
+          <button type="button" className={styles.shareBtn} onClick={shareDemo}>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+            </svg>
+            Partager le lien
+          </button>
         </div>
       </div>
     </Modal>

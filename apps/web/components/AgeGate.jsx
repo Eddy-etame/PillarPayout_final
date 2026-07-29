@@ -17,7 +17,10 @@ import { Button } from '@/components/ui';
 import { ageFromDob, isAdultDob, AGE_STORAGE } from '@/lib/validation';
 import styles from './AgeGate.module.css';
 
-export default function AgeGate({ active = true }) {
+// `onCleared` fires the moment the gate is satisfied (on this visit or on a
+// previous one). /play uses it to know when the screen is free — the first-run
+// coach must never fight the 18+ check for the same pixels.
+export default function AgeGate({ active = true, onCleared }) {
   const [mounted, setMounted] = useState(false);
   const [cleared, setCleared] = useState(true); // assume cleared until we read storage (no SSR flash)
   const [dob, setDob] = useState('');
@@ -36,6 +39,11 @@ export default function AgeGate({ active = true }) {
   }, []);
 
   const open = mounted && active && !cleared;
+
+  // Tell the host once the screen is ours to use.
+  useEffect(() => {
+    if (mounted && cleared) onCleared?.();
+  }, [mounted, cleared, onCleared]);
 
   // Lock body scroll while the gate is up.
   useEffect(() => {

@@ -230,6 +230,16 @@ export const ROUTES = {
     ogKicker: 'Espace joueur',
   },
 
+  '/profile/ambassador': {
+    title: 'Parrainage & ambassadeur',
+    description:
+      'Votre code de parrainage, votre lien de partage et vos chiffres réels : clics, inscriptions, filleuls actifs et gains de parrainage PillarPayout.',
+    keywords: [],
+    index: false,
+    breadcrumb: 'Parrainage',
+    ogKicker: 'Espace joueur',
+  },
+
   '/admin': {
     title: 'Console d’administration',
     description: 'Console interne PillarPayout.',

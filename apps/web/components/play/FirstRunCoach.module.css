@@ -1,0 +1,190 @@
+/* ============================================================================
+   FirstRunCoach — /play first-run coach marks. AURUM tokens only.
+   Mobile-first (390px thumb reach). Motion is transform/opacity ONLY.
+   The layer never takes input; only .card does.
+   ========================================================================== */
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* under --pp-z-modal (100) and the 18+ gate (1000) */
+  pointer-events: none;
+}
+
+/* ---- Spotlight ---------------------------------------------------------- */
+/* Positioner: driven by an inline translate3d so moving the light is a
+   compositor job. The scrim is the ring's own 9999px spread shadow — pure
+   paint, so nothing under it becomes unclickable. */
+.ringPos {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  border: 2px solid var(--pp-gold);
+  box-shadow:
+    0 0 0 9999px rgba(6, 7, 12, 0.66),
+    0 0 26px rgba(255, 176, 32, 0.45),
+    inset 0 0 22px rgba(255, 176, 32, 0.16);
+  animation: coachRing 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes coachRing {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ---- The card ----------------------------------------------------------- */
+.card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: min(430px, calc(100vw - 22px));
+  pointer-events: auto;
+  padding: 13px 14px 14px;
+  border-radius: var(--pp-r);
+  border: 1px solid rgba(255, 176, 32, 0.34);
+  background: linear-gradient(180deg, var(--pp-panel-2), var(--pp-panel));
+  box-shadow:
+    0 18px 54px rgba(0, 0, 0, 0.72),
+    0 0 40px rgba(255, 176, 32, 0.12);
+  transform: translateX(-50%);
+  animation: coachIn 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.card:focus { outline: none; }
+.card:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 3px; }
+@keyframes coachIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(16px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.eyebrow {
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pp-gold);
+}
+.count {
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  color: var(--pp-text-muted);
+  margin-left: auto;
+}
+.count i { font-style: normal; color: var(--pp-text-dim); }
+
+.x {
+  width: 34px;
+  height: 34px;
+  margin: -8px -8px -8px 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--pp-r-xs);
+  color: var(--pp-text-dim);
+  font-size: 14px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.x:hover { color: var(--pp-text); background: rgba(255, 255, 255, 0.05); }
+.x:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 1px; }
+
+.title {
+  font-family: var(--pp-font-display);
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--pp-text);
+  margin: 0 0 6px;
+}
+.body {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--pp-text-muted);
+  margin: 0;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 13px;
+}
+.dots { display: inline-flex; gap: 5px; flex: 0 0 auto; }
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pp-line);
+}
+.dots i.dotOn { background: var(--pp-gold); box-shadow: 0 0 8px rgba(255, 176, 32, 0.6); }
+
+.skip {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: var(--pp-font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--pp-text-dim);
+  border-radius: var(--pp-r-xs);
+  flex: 0 0 auto;
+}
+.skip:hover { color: var(--pp-text); }
+.skip:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 1px; }
+
+.next {
+  min-height: 44px;
+  min-width: 118px;
+  flex: 0 0 auto;
+}
+
+.more {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 0 2px;
+  border: 0;
+  border-top: 1px solid var(--pp-line-soft);
+  background: none;
+  cursor: pointer;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--pp-text-dim);
+}
+.more:hover { color: var(--pp-gold); }
+.more:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 1px; }
+
+/* Narrow budget Androids (360px): the two controls must still sit on one row. */
+@media (max-width: 380px) {
+  .title { font-size: 16.5px; }
+  .body { font-size: 13px; }
+  .skip { padding: 0 8px; font-size: 13px; }
+  .next { min-width: 104px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .ring {
+    animation: none;
+  }
+}

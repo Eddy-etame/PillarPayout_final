@@ -140,6 +140,32 @@
 }
 .navLink:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: -2px; }
 
+/* "Inviter un ami" — an ACTION in a list of destinations, so it is separated by
+   a hairline and carries the share glyph. Gold-tinted, not gold-filled: the
+   growth loop is offered, never pushed. */
+.navShare {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: 5px;
+  padding: 11px 14px 11px 15px;
+  border: 0;
+  border-top: 1px solid var(--pp-line);
+  border-radius: 0 0 var(--pp-r-xs) var(--pp-r-xs);
+  background: none;
+  color: var(--pp-gold);
+  font-family: var(--pp-font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--pp-fast) ease, color var(--pp-fast) ease;
+}
+.navShare:hover { background: rgba(255, 176, 32, 0.09); color: var(--pp-gold-hot, var(--pp-gold)); }
+.navShare:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: -2px; }
+
 .topMid { display: inline-flex; align-items: center; gap: 10px; justify-self: center; }
 .round {
   font-family: var(--pp-font-mono);
@@ -188,6 +214,26 @@
 .muteBtnOff { opacity: 0.62; }
 .muteBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
 
+/* The invite icon. Same footprint and same restraint as the mute toggle — the
+   share loop is not allowed to shout louder than the game controls. */
+.shareBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--pp-r-pill);
+  border: 1px solid var(--pp-line);
+  background: var(--pp-panel-2);
+  color: var(--pp-text-muted);
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease;
+}
+.shareBtn:hover { border-color: rgba(255, 176, 32, 0.5); color: var(--pp-gold); }
+.shareBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
+
 .conn { display: inline-flex; align-items: center; gap: 6px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 .dotOn { background: var(--pp-win); box-shadow: 0 0 8px var(--pp-win); }
@@ -224,6 +270,66 @@
   text-transform: uppercase;
   color: var(--pp-text-dim);
   margin-bottom: 14px;
+}
+
+/* Console header carries the permanent "Comment jouer" link beside the title —
+   the panel a lost newcomer is already looking at. */
+.panelHeadRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+/* The 320px console can hold "PLACEZ VOTRE MISE" + a chip on ONE line only if
+   the title gives back some of its tracking. Two lines here shoved every
+   control down and read as a layout bug. */
+.panelHeadRow .panelHead {
+  margin-bottom: 0;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+  min-width: 0;
+}
+.howBtn {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-r-pill);
+  background: none;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--pp-text-dim);
+  transition: color var(--pp-fast) ease, border-color var(--pp-fast) ease;
+}
+.howBtn span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-family: var(--pp-font-mono);
+  font-size: 10px;
+  line-height: 1;
+}
+.howBtn:hover { color: var(--pp-gold); border-color: rgba(255, 176, 32, 0.5); }
+.howBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
+
+/* The same affordance inside the in-game nav dropdown. */
+.navHelp {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
 }
 
 /* ---- Left: bet console ------------------------------------------------- */
@@ -443,6 +549,72 @@
 .multHigh { color: var(--pp-gold-hot); text-shadow: 0 0 44px rgba(255, 200, 60, 0.6); }
 .multHot { color: #fff; text-shadow: 0 0 26px rgba(255, 210, 90, 0.9), 0 0 64px rgba(255, 122, 24, 0.7); }
 .multCrashed { color: var(--pp-crash); text-shadow: 0 0 36px rgba(255, 59, 48, 0.6); }
+
+/* THE IMPACT.
+   The tower collapsed in the canvas and the number turned red — but the SCREEN
+   never reacted, so a crash read as a state change instead of an event. This is
+   the shockwave: one red ring blowing out from the tower's base across the whole
+   stage, plus a short recoil. It is a fresh node every round (keyed by roundId in
+   the JSX), so the animation replays on every single crash instead of firing once
+   and going dead.
+   Composited only — opacity/transform — so it costs nothing against the 60fps
+   the WebGL tower is already holding. */
+.crashImpact {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+  animation: crashRecoil 460ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.crashImpact::before {
+  /* the shockwave ring — expands out of the base of the tower */
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  width: 40vmin;
+  height: 40vmin;
+  margin: -20vmin 0 0 -20vmin;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 59, 48, 0.55);
+  box-shadow: 0 0 60px rgba(255, 59, 48, 0.35), inset 0 0 40px rgba(255, 59, 48, 0.25);
+  animation: crashRing 620ms cubic-bezier(0.15, 0.75, 0.2, 1) both;
+}
+.crashImpact::after {
+  /* a single red wash that clears fast — a hit, not a filter */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 60% at 50% 62%, rgba(255, 42, 32, 0.30), transparent 72%);
+  animation: crashWash 520ms ease-out both;
+}
+
+@keyframes crashRing {
+  0% { transform: scale(0.15); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
+@keyframes crashWash {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes crashRecoil {
+  0% { transform: translate3d(0, 0, 0); }
+  16% { transform: translate3d(0, 6px, 0); }
+  38% { transform: translate3d(0, -2px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* An impact a player asked not to feel. The wash still marks the moment so the
+   crash is never silent information — it just does not move or pulse. */
+@media (prefers-reduced-motion: reduce) {
+  .crashImpact { animation: none; }
+  .crashImpact::before { display: none; }
+  .crashImpact::after { animation: crashWash 700ms ease-out both; }
+}
 
 .sub {
   margin-top: 8px;
@@ -815,6 +987,7 @@
   /* ---- top bar controls: all were 27–34px ---- */
   .menuBtn { width: 44px; height: 44px; flex: 0 0 auto; }
   .muteBtn { width: 44px; height: 44px; font-size: 16px; flex: 0 0 auto; }
+  .shareBtn { width: 44px; height: 44px; }
   .fairBtn { min-height: 44px; min-width: 44px; flex: 0 0 auto; justify-content: center; padding: 5px 12px; font-size: 14px; }
   /* The pillar mark IS the home link here, and the mark is naturally narrow —
      a 21×30 target. Pad the link out to a real target without scaling the art. */
@@ -828,6 +1001,10 @@
 
   /* ---- bet console: every control was 35–41px ---- */
   .panelHead { font-size: 11.5px; letter-spacing: 0.2em; margin-bottom: 11px; }
+  .panelHeadRow { margin-bottom: 11px; }
+  .panelHeadRow .panelHead { letter-spacing: 0.16em; }
+  /* thumb-sized like every other control on this screen */
+  .howBtn { min-height: 44px; padding: 4px 12px; font-size: 12px; }
   .fieldLabel { font-size: 11.5px; margin: 11px 0 6px; }
   .chip { min-height: 44px; font-size: 13px; padding: 6px 4px; }
   .autoChip { min-width: 46px; min-height: 44px; font-size: 13px; }
@@ -854,7 +1031,11 @@
      it) and the 0.5 disabled opacity becomes a colour dim instead. */
   .action {
     position: sticky;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    /* `--pp-coach-inset` is published on :root by FirstRunCoach while the
+       first-run coach is on screen (0 the rest of the time). The coach is a
+       bottom sheet and this button is sticky at the bottom — without the lift
+       the coach would sit on top of the one control the game exists for. */
+    bottom: calc(10px + var(--pp-coach-inset, 0px) + env(safe-area-inset-bottom, 0px));
     z-index: 6;
     background-color: var(--pp-panel);
     box-shadow: 0 10px 26px rgba(255, 122, 24, 0.32), 0 6px 30px rgba(6, 7, 12, 0.92);

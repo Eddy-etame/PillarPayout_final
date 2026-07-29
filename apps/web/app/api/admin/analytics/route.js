@@ -20,6 +20,7 @@
 // is guarded so an unexpected schema can never 500 the dashboard.
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { slug, acqKey, DIRECT, NO_CAMPAIGN } from '@/lib/acquisition';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,6 +44,18 @@ const RECENT_BETS_CAP = 1_000; // last-5-min bets for live presence
 const WITHDRAW_CAP = 5_000; // recent successful withdrawals for the method breakdown
 const LIVE_USERS_MAX = 30;
 const BLOCK_LOG_CAP = 200;
+
+// Acquisition bounds. This project has PostgREST aggregates DISABLED (verified:
+// `Use of aggregate functions is not allowed`), so per-player sums are bounded
+// row scans, chunked to keep every `in.()` URL well under the length limit.
+const ACQ_COHORT_CAP = 20_000; // signups examined per window
+const ACQ_ROWS_CAP = 50_000; // bet / grant rows scanned per chunk
+const ACQ_ID_CHUNK = 120; // ids per `in.()` filter
+const ACQ_SPEND_CAP = 2_000; // campaign_spend rows per window
+const ACQ_WINDOWS = [7, 14, 30, 90]; // selectable windows (days)
+const ACQ_DEFAULT_WINDOW = 30;
+const SPEND_MAX = 10_000_000; // FCFA — a single spend row can never exceed this
+const SPEND_MAX_AGE_DAYS = 400; // no back-dating beyond ~13 months
 
 const MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
 const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -551,8 +564,491 @@ async function businessLive(admin, now, iso) {
   };
 }
 
+/* ------------------------------------------------------- acquisition / CPA */
+// The screen that tells Eddy where to spend and where to STOP.
+//
+// Cohort model — the only model under which CPA means anything:
+//   a row's players are the accounts CREATED inside the window; their wagering,
+//   GGR and bonus cost are counted to date. Spend is the campaign_spend booked
+//   in the same window. So "CPA = 4 200" reads as "the francs I put in during
+//   this window bought me activated players at 4 200 each".
+//
+//   signups        = accounts created in the window with this attribution
+//   activated      = signups with >= 1 REAL-money bet (profiles.real_bet_count,
+//                    the same counter that gates withdrawals in 0004 — a
+//                    bonus-only account is NOT an acquired player)
+//   wagered        = Σ bets.amount        of those players
+//   ggr            = Σ (bets.amount − bets.winnings)   — gross gaming revenue
+//   bonusCost      = Σ bonus_grants.amount granted to them
+//   spend          = Σ campaign_spend.amount for the matching channel/campaign
+//   valuePerPlayer = (ggr − bonusCost) / activated       ← what a player is WORTH
+//   CPA            = spend / activated                   ← what a player COST
+//   net            = ggr − bonusCost − spend
+//   ROI            = net / spend × 100
+//   overValue      = CPA > valuePerPlayer  → the campaign destroys money.
+//
+// Nothing is invented: with no spend row there is no CPA (null, rendered "—"),
+// and with spend but zero activation CPA is reported as undefined/infinite —
+// the single loudest "stop" signal in the whole console.
+function emptyRow(extra) {
+  return { signups: 0, activated: 0, wagered: 0, won: 0, bonusCost: 0, spend: 0, ...extra };
+}
+
+function finishRow(r) {
+  const wagered = r.wagered;
+  const ggr = wagered - r.won;
+  const netValue = ggr - r.bonusCost; // what the cohort is worth, net of bonus
+  const net = netValue - r.spend; // …after the money spent buying it
+  const valuePerPlayer = r.activated > 0 ? netValue / r.activated : 0;
+  // spend > 0 but nobody activated → cost per activated player is undefined
+  // (infinite). Never coerce that to 0: it is the worst possible outcome.
+  const cpaUndefined = r.spend > 0 && r.activated === 0;
+  const cpa = r.spend > 0 && r.activated > 0 ? r.spend / r.activated : null;
+  const roi = r.spend > 0 ? (net / r.spend) * 100 : null;
+  return {
+    ...r,
+    wagered: Math.round(wagered),
+    won: Math.round(r.won),
+    ggr: Math.round(ggr),
+    bonusCost: Math.round(r.bonusCost),
+    spend: Math.round(r.spend),
+    activationRate: r.signups > 0 ? round1((r.activated / r.signups) * 100) : 0,
+    valuePerPlayer: Math.round(valuePerPlayer),
+    net: Math.round(net),
+    cpa: cpa != null ? Math.round(cpa) : null,
+    cpaUndefined,
+    roi: roi != null ? round1(roi) : null,
+    overValue: cpaUndefined || (cpa != null && cpa > valuePerPlayer),
+  };
+}
+
+// Σ of `columns` per user_id over `ids`, by bounded chunked row scan.
+async function sumByUser(admin, table, ids, columns) {
+  const map = new Map();
+  for (let i = 0; i < ids.length; i += ACQ_ID_CHUNK) {
+    const chunk = ids.slice(i, i + ACQ_ID_CHUNK);
+    try {
+      const { data, error } = await admin
+        .from(table)
+        .select(['user_id', ...columns].join(','))
+        .in('user_id', chunk)
+        .limit(ACQ_ROWS_CAP);
+      if (error || !Array.isArray(data)) continue;
+      for (const row of data) {
+        const cur = map.get(row.user_id) || Object.fromEntries(columns.map((c) => [c, 0]));
+        for (const c of columns) cur[c] += Number(row[c]) || 0;
+        map.set(row.user_id, cur);
+      }
+    } catch {
+      /* one bad chunk must not blank the whole view */
+    }
+  }
+  return map;
+}
+
+// FALLBACK path — used only when the 0008 SQL rollups are absent. Recomputes the
+// same cohort economics in JS with bounded row scans, and degrades one more step
+// (ambassadors only) when even the acq_* columns are missing. Slower and less
+// precise than campaign_performance(), but it means the screen is never blank
+// and never lies about which stage the database is at.
+async function acquisitionByScan(admin, sinceIso, todayDate, spendRows) {
+  // ---- 1) Cohort: accounts created inside the window ----------------------
+  let cohort = [];
+  let attributionReady = true;
+  try {
+    const { data, error } = await admin
+      .from('profiles')
+      .select('id,created_at,acq_source,acq_medium,acq_campaign,referred_by,real_bet_count')
+      .gte('created_at', sinceIso)
+      .limit(ACQ_COHORT_CAP);
+    if (error) throw error;
+    cohort = Array.isArray(data) ? data : [];
+  } catch {
+    // Migration 0007 not applied → the acq_* columns do not exist yet. The
+    // ambassador half still works off referred_by, so degrade, never fail.
+    attributionReady = false;
+    try {
+      const { data } = await admin
+        .from('profiles')
+        .select('id,created_at,referred_by,real_bet_count')
+        .gte('created_at', sinceIso)
+        .limit(ACQ_COHORT_CAP);
+      cohort = Array.isArray(data) ? data : [];
+    } catch {}
+  }
+
+  const ids = cohort.map((p) => p.id).filter(Boolean);
+
+  // ---- 2) Per-player value (bets) and per-player cost (bonus grants) ------
+  const [betsByUser, bonusByUser] = await Promise.all([
+    ids.length ? sumByUser(admin, 'bets', ids, ['amount', 'winnings']) : new Map(),
+    ids.length ? sumByUser(admin, 'bonus_grants', ids, ['amount']) : new Map(),
+  ]);
+
+  // ---- 3) Referral rows for the cohort (ambassador cost = rewards PAID) ---
+  const referralByReferred = new Map();
+  for (let i = 0; i < ids.length; i += ACQ_ID_CHUNK) {
+    const chunk = ids.slice(i, i + ACQ_ID_CHUNK);
+    try {
+      const { data } = await admin
+        .from('referrals')
+        .select('referrer_id,referred_id,status,reward_amount')
+        .in('referred_id', chunk);
+      for (const r of data || []) referralByReferred.set(r.referred_id, r);
+    } catch {}
+  }
+
+  // ---- 4) Group the cohort by campaign and by ambassador ------------------
+  const campaignMap = new Map();
+  const ambassadorMap = new Map();
+
+  for (const p of cohort) {
+    const activated = Number(p.real_bet_count || 0) > 0 ? 1 : 0;
+    const bets = betsByUser.get(p.id) || { amount: 0, winnings: 0 };
+    const bonus = bonusByUser.get(p.id) || { amount: 0 };
+
+    if (attributionReady) {
+      const source = slug(p.acq_source) || DIRECT;
+      const campaign = slug(p.acq_campaign) || NO_CAMPAIGN;
+      const key = acqKey(source, campaign);
+      const row =
+        campaignMap.get(key) ||
+        emptyRow({ key, channel: source, campaign, medium: slug(p.acq_medium) || null });
+      row.signups += 1;
+      row.activated += activated;
+      row.wagered += bets.amount;
+      row.won += bets.winnings;
+      row.bonusCost += bonus.amount;
+      campaignMap.set(key, row);
+    }
+
+    if (p.referred_by) {
+      const row = ambassadorMap.get(p.referred_by) || emptyRow({ key: p.referred_by, username: null, isAmbassador: false, rewardsPaid: 0, rewardsPending: 0 });
+      row.signups += 1;
+      row.activated += activated;
+      row.wagered += bets.amount;
+      row.won += bets.winnings;
+      row.bonusCost += bonus.amount;
+      const ref = referralByReferred.get(p.id);
+      if (ref) {
+        const amt = Number(ref.reward_amount) || 0;
+        // Only rewards ACTUALLY PAID are money out of the float. A pending or
+        // qualified-but-locked reward is a liability, shown separately — it is
+        // never allowed to inflate a CPA that has not been paid yet.
+        if (ref.status === 'paid') row.rewardsPaid += amt;
+        else row.rewardsPending += amt;
+      }
+      ambassadorMap.set(p.referred_by, row);
+    }
+  }
+
+  // ---- 6) Fold the spend ledger in -----------------------------------------
+  let campaignSpendToday = 0;
+  let campaignSpendWindow = 0;
+  const ambassadorFeeByName = new Map(); // fixed fees booked against an ambassador
+
+  for (const s of spendRows) {
+    const amount = Number(s.amount) || 0;
+    campaignSpendWindow += amount;
+    if (String(s.spend_date) === todayDate) campaignSpendToday += amount;
+
+    const channel = slug(s.channel) || DIRECT;
+    const campaign = slug(s.campaign) || NO_CAMPAIGN;
+    // A spend row on the "ambassadeur" channel names the ambassador in the
+    // campaign field — that is the FIXED FEE (cachet) Eddy pays them, on top of
+    // the referral bonus the engine pays by itself. It belongs to the ambassador
+    // table ONLY, so it is never shown twice or double-flagged as a campaign.
+    if (channel === 'ambassadeur') {
+      ambassadorFeeByName.set(campaign, (ambassadorFeeByName.get(campaign) || 0) + amount);
+      continue;
+    }
+    if (attributionReady) {
+      const key = acqKey(channel, campaign);
+      const row = campaignMap.get(key) || emptyRow({ key, channel, campaign, medium: null });
+      row.spend += amount;
+      campaignMap.set(key, row);
+    }
+  }
+
+  // ---- 7) Resolve ambassador identities + attach their cachet -------------
+  const referrerIds = Array.from(ambassadorMap.keys());
+  const referrerById = new Map();
+  for (let i = 0; i < referrerIds.length; i += ACQ_ID_CHUNK) {
+    const chunk = referrerIds.slice(i, i + ACQ_ID_CHUNK);
+    try {
+      const { data } = await admin.from('profiles').select('id,username,is_ambassador').in('id', chunk);
+      for (const p of data || []) referrerById.set(p.id, p);
+    } catch {}
+  }
+  for (const [id, row] of ambassadorMap) {
+    const prof = referrerById.get(id);
+    row.username = prof?.username || 'Parrain';
+    row.isAmbassador = prof?.is_ambassador === true;
+    row.fee = ambassadorFeeByName.get(slug(row.username)) || 0;
+    ambassadorFeeByName.delete(slug(row.username));
+    // An ambassador's true cost = referral rewards actually paid + any fixed fee.
+    row.spend = row.rewardsPaid + row.fee;
+  }
+
+  // A cachet paid to an ambassador who brought NOBODY in this window would
+  // otherwise vanish from the table — that is precisely the row Eddy must see.
+  // Resolve the leftovers against the ambassador roster and surface them at
+  // zero signups (CPA ∞).
+  if (ambassadorFeeByName.size) {
+    let roster = [];
+    try {
+      const { data } = await admin
+        .from('profiles')
+        .select('id,username,is_ambassador')
+        .eq('is_ambassador', true)
+        .limit(500);
+      roster = Array.isArray(data) ? data : [];
+    } catch {}
+    const byslug = new Map(roster.map((p) => [slug(p.username), p]));
+    for (const [name, fee] of ambassadorFeeByName) {
+      const prof = byslug.get(name);
+      ambassadorMap.set(prof?.id || `fee:${name}`, {
+        ...emptyRow({ key: prof?.id || `fee:${name}` }),
+        username: prof?.username || name,
+        isAmbassador: prof ? prof.is_ambassador === true : false,
+        rewardsPaid: 0,
+        rewardsPending: 0,
+        fee,
+        spend: fee,
+      });
+    }
+  }
+
+  const campaigns = attributionReady
+    ? Array.from(campaignMap.values()).map(finishRow).sort((a, b) => b.spend - a.spend || b.signups - a.signups)
+    : null;
+  const ambassadors = Array.from(ambassadorMap.values())
+    .map((r) => ({ ...finishRow(r), rewardsPaid: Math.round(r.rewardsPaid), rewardsPending: Math.round(r.rewardsPending), fee: Math.round(r.fee) }))
+    .sort((a, b) => b.activated - a.activated || b.signups - a.signups);
+
+  // ---- 8) Window totals ----------------------------------------------------
+  const totalsBase = emptyRow({ key: 'total' });
+  for (const p of cohort) {
+    const bets = betsByUser.get(p.id) || { amount: 0, winnings: 0 };
+    const bonus = bonusByUser.get(p.id) || { amount: 0 };
+    totalsBase.signups += 1;
+    totalsBase.activated += Number(p.real_bet_count || 0) > 0 ? 1 : 0;
+    totalsBase.wagered += bets.amount;
+    totalsBase.won += bets.winnings;
+    totalsBase.bonusCost += bonus.amount;
+  }
+  // Total spend = the whole ledger for the window + referral rewards paid to
+  // ambassadors (money that left the float without passing through the ledger).
+  const rewardsPaidTotal = ambassadors.reduce((s, a) => s + a.rewardsPaid, 0);
+  totalsBase.spend = campaignSpendWindow + rewardsPaidTotal;
+
+  return {
+    source: 'scan',
+    attributionReady,
+    campaigns,
+    ambassadors,
+    totals: finishRow(totalsBase),
+    campaignSpendToday,
+    campaignSpendWindow,
+    rewardsPaidTotal,
+  };
+}
+
+// PRIMARY path — the 0008 SQL rollups (campaign_performance /
+// ambassador_performance). They do the joins in Postgres, count a "player" with
+// the same definition the withdrawal gate uses (real_bet_count > 0), and
+// FULL OUTER JOIN the spend ledger so a campaign that was paid for and produced
+// nothing still has a row. Returns null when the functions do not exist yet.
+async function acquisitionViaRpc(admin, fromDate, toDate) {
+  let campRows;
+  let ambRows;
+  try {
+    const [c, a] = await Promise.all([
+      admin.rpc('campaign_performance', { p_from: fromDate, p_to: toDate }),
+      admin.rpc('ambassador_performance', { p_from: fromDate, p_to: toDate }),
+    ]);
+    if (c.error || a.error) return null;
+    campRows = Array.isArray(c.data) ? c.data : [];
+    ambRows = Array.isArray(a.data) ? a.data : [];
+  } catch {
+    return null;
+  }
+
+  const num = (v) => Number(v) || 0;
+
+  // bonusCost carries bonus + referral so finishRow's net matches the SQL net.
+  const campaigns = campRows.map((r) => {
+    const wagered = num(r.wagered);
+    const ggr = num(r.gross_gaming_revenue);
+    return finishRow({
+      key: r.campaign_key || DIRECT,
+      channel: r.channels || null,
+      campaign: r.campaign_key || DIRECT,
+      currency: r.spend_currency || 'XAF',
+      signups: num(r.signups),
+      activated: num(r.players),
+      wagered,
+      won: wagered - ggr,
+      bonusCost: num(r.bonus_cost) + num(r.referral_cost),
+      spend: num(r.spend),
+    });
+  });
+
+  const ambassadors = ambRows.map((r) => {
+    const wagered = num(r.wagered);
+    const ggr = num(r.gross_gaming_revenue);
+    const rewardsPaid = num(r.referral_paid);
+    const fee = num(r.manual_spend);
+    return {
+      ...finishRow({
+        key: r.ambassador_id || r.username || 'amb',
+        signups: num(r.signups),
+        activated: num(r.players),
+        wagered,
+        won: wagered - ggr,
+        bonusCost: num(r.bonus_cost),
+        spend: rewardsPaid + fee,
+      }),
+      username: r.username || 'Parrain',
+      isAmbassador: r.is_ambassador === true,
+      referralCode: r.referral_code || null,
+      signupsConfirmed: num(r.signups_confirmed),
+      flagged: num(r.flagged),
+      rewardsPaid: Math.round(rewardsPaid),
+      rewardsPending: 0, // pending money has not moved; 0008 reports paid only
+      fee: Math.round(fee),
+    };
+  });
+
+  // Window totals from the campaign rollup (every player carries a campaign_key,
+  // 'direct' included, so this is the whole cohort exactly once). Ambassador
+  // referral payouts already sit inside bonusCost — only the manual cachet is
+  // extra money out, so adding just that avoids double counting.
+  const totalsBase = emptyRow({ key: 'total' });
+  for (const c of campaigns) {
+    totalsBase.signups += c.signups;
+    totalsBase.activated += c.activated;
+    totalsBase.wagered += c.wagered;
+    totalsBase.won += c.won;
+    totalsBase.bonusCost += c.bonusCost;
+    totalsBase.spend += c.spend;
+  }
+  const feeTotal = ambassadors.reduce((s, a) => s + a.fee, 0);
+  const rewardsPaidTotal = ambassadors.reduce((s, a) => s + a.rewardsPaid, 0);
+  totalsBase.spend += feeTotal;
+
+  return {
+    source: 'rpc',
+    attributionReady: true,
+    campaigns: campaigns.sort((a, b) => b.spend - a.spend || b.signups - a.signups),
+    ambassadors: ambassadors.sort((a, b) => b.activated - a.activated || b.signups - a.signups),
+    totals: finishRow(totalsBase),
+    rewardsPaidTotal,
+  };
+}
+
+async function acquisitionLive(admin, now, days, bonusBudget, houseFloat) {
+  const windowDays = ACQ_WINDOWS.includes(days) ? days : ACQ_DEFAULT_WINDOW;
+  const sinceIso = new Date(now - windowDays * DAY).toISOString();
+  const sinceDate = sinceIso.slice(0, 10);
+  const todayDate = new Date(now).toISOString().slice(0, 10);
+
+  // The spend ledger is read once and shared: both paths need it for the log,
+  // and the float guardrail needs today's slice whichever path ran.
+  let spendRows = [];
+  let spendReady = true;
+  try {
+    const { data, error } = await admin
+      .from('campaign_spend')
+      .select('id,channel,campaign,amount,spend_date,note,currency,ambassador_id,created_at')
+      .gte('spend_date', sinceDate)
+      .order('spend_date', { ascending: false })
+      .limit(ACQ_SPEND_CAP);
+    if (error) throw error;
+    spendRows = Array.isArray(data) ? data : [];
+  } catch {
+    // Pre-0008 the currency / ambassador_id columns may not exist — retry lean
+    // before concluding the whole table is missing.
+    try {
+      const { data, error } = await admin
+        .from('campaign_spend')
+        .select('id,channel,campaign,amount,spend_date,note,created_at')
+        .gte('spend_date', sinceDate)
+        .order('spend_date', { ascending: false })
+        .limit(ACQ_SPEND_CAP);
+      if (error) throw error;
+      spendRows = Array.isArray(data) ? data : [];
+    } catch {
+      spendReady = false;
+    }
+  }
+
+  const core =
+    (await acquisitionViaRpc(admin, sinceDate, todayDate)) ||
+    (await acquisitionByScan(admin, sinceIso, todayDate, spendRows));
+
+  // Today's campaign spend — always read off the ledger so the guardrail is the
+  // same number whichever rollup produced the tables.
+  let campaignSpendToday = 0;
+  let campaignSpendWindow = 0;
+  for (const s of spendRows) {
+    const amount = Number(s.amount) || 0;
+    campaignSpendWindow += amount;
+    if (String(s.spend_date) === todayDate) campaignSpendToday += amount;
+  }
+
+  // ---- FLOAT guardrail ------------------------------------------------------
+  // Eddy is acquiring against a 100 000 FCFA float. Two taps drain it: the bonus
+  // engine (already capped at ~5 %/day by bonus_budget, 0004) and the campaign
+  // spend he books himself — capped by nothing but this number.
+  const dailyBonusBudget = bonusBudget?.dailyBudget ?? null;
+  const bonusSpentToday = bonusBudget?.spentToday ?? 0;
+  const burnToday = bonusSpentToday + campaignSpendToday;
+  const floatGuard = {
+    houseFloat: houseFloat ?? null,
+    bonusRate: bonusBudget?.rate ?? 5,
+    dailyBonusBudget,
+    bonusSpentToday: Math.round(bonusSpentToday),
+    bonusRemaining: bonusBudget?.remaining ?? null,
+    bonusPct: bonusBudget?.pct ?? 0,
+    bonusPaused: bonusBudget?.paused === true,
+    campaignSpendToday: Math.round(campaignSpendToday),
+    campaignSpendWindow: Math.round(campaignSpendWindow),
+    rewardsPaidWindow: Math.round(core.rewardsPaidTotal || 0),
+    burnToday: Math.round(burnToday),
+    burnPctOfFloat: houseFloat ? round1((burnToday / houseFloat) * 100) : null,
+    // The same 5 % dial the bonus engine uses, applied to TOTAL daily
+    // acquisition burn — the line that keeps the float alive ~20 days.
+    dailyBurnBudget: dailyBonusBudget,
+    overBudget: dailyBonusBudget != null && burnToday > dailyBonusBudget,
+  };
+
+  return {
+    ready: core.attributionReady && spendReady,
+    source: core.source,
+    attributionReady: core.attributionReady,
+    spendReady,
+    windowDays,
+    windows: ACQ_WINDOWS,
+    since: sinceIso,
+    totals: core.totals,
+    campaigns: core.campaigns,
+    ambassadors: core.ambassadors,
+    spendLog: spendRows.slice(0, 40).map((s) => ({
+      id: s.id,
+      channel: s.channel,
+      campaign: s.campaign,
+      amount: Math.round(Number(s.amount) || 0),
+      currency: s.currency || 'XAF',
+      spendDate: s.spend_date,
+      note: s.note || null,
+    })),
+    floatGuard,
+  };
+}
+
 /* ------------------------------------------------ real Supabase dashboard */
-async function livePayload(admin) {
+async function livePayload(admin, options = {}) {
   const now = Date.now();
   const iso = (ms) => new Date(now - ms).toISOString();
 
@@ -722,6 +1218,15 @@ async function livePayload(admin) {
   // --- BUSINESS / ECONOMY block (float, bonus budget, flows, signups, wins) --
   const business = await businessLive(admin, now, iso);
 
+  // --- ACQUISITION / CPA block (reuses the float + bonus budget just read) ---
+  const acquisition = await acquisitionLive(
+    admin,
+    now,
+    options.acqDays,
+    business.bonusBudget,
+    business.money?.houseFloat
+  );
+
   // --- Game snapshot (Supabase-derived; live multiplier lives on the game server). ---
   const roundAge = lastRound?.created_at ? now - new Date(lastRound.created_at).getTime() : Infinity;
   const gameStatus = {
@@ -741,6 +1246,7 @@ async function livePayload(admin) {
     seriesTruncated,
     houseEdge: reportedHouseEdge,
     ...business,
+    acquisition,
     profitability: {
       totalRevenue: Math.round(rev30),
       totalPayouts: Math.round(pay30),
@@ -782,8 +1288,14 @@ export async function GET(request) {
   }
   const gate = await requireAdmin(admin, request);
   if (gate.error) return gate.error;
+  // Acquisition window (days). Whitelisted — never interpolated into a query.
+  let acqDays = ACQ_DEFAULT_WINDOW;
   try {
-    const data = await livePayload(admin);
+    const raw = Number(new URL(request.url).searchParams.get('acqDays'));
+    if (ACQ_WINDOWS.includes(raw)) acqDays = raw;
+  } catch {}
+  try {
+    const data = await livePayload(admin, { acqDays });
     return NextResponse.json({ success: true, data });
   } catch (e) {
     return NextResponse.json({ success: false, error: 'Échec du chargement des analyses.' }, { status: 500 });
@@ -832,6 +1344,94 @@ export async function POST(request) {
       return NextResponse.json({ ok: true, message: block ? 'Joueur bloqué.' : 'Joueur débloqué.' });
     } catch (e) {
       return NextResponse.json({ ok: false, error: "La modération des joueurs a échoué." }, { status: 500 });
+    }
+  }
+
+  // ---- ACQUISITION: book / remove a campaign spend row --------------------
+  // This is the only writer of campaign_spend. Every field is validated here —
+  // the console is admin-gated, but an admin session is still a client and a
+  // bad amount would poison every CPA on the screen.
+  if (action === 'record_campaign_spend') {
+    const channel = slug(body.channel);
+    const campaign = slug(body.campaign);
+    const amount = Number(body.amount);
+    const spendDate = String(body.spendDate || '').trim();
+    const note = String(body.note || '').trim().slice(0, 200) || null;
+
+    if (!channel) return NextResponse.json({ ok: false, error: 'Canal requis.' }, { status: 400 });
+    if (!campaign) return NextResponse.json({ ok: false, error: 'Campagne requise.' }, { status: 400 });
+    if (!Number.isFinite(amount) || amount <= 0 || amount > SPEND_MAX) {
+      return NextResponse.json(
+        { ok: false, error: `Montant invalide (1 – ${SPEND_MAX.toLocaleString('fr-FR')} FCFA).` },
+        { status: 400 }
+      );
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(spendDate)) {
+      return NextResponse.json({ ok: false, error: 'Date invalide (AAAA-MM-JJ).' }, { status: 400 });
+    }
+    const dayMs = Date.parse(`${spendDate}T00:00:00Z`);
+    const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    if (!Number.isFinite(dayMs) || dayMs > todayMs) {
+      return NextResponse.json({ ok: false, error: 'Une dépense future ne peut pas être enregistrée.' }, { status: 400 });
+    }
+    if (todayMs - dayMs > SPEND_MAX_AGE_DAYS * DAY) {
+      return NextResponse.json({ ok: false, error: 'Dépense trop ancienne.' }, { status: 400 });
+    }
+
+    try {
+      const { data, error } = await admin
+        .from('campaign_spend')
+        .insert({
+          channel,
+          campaign,
+          amount: Math.round(amount * 100) / 100,
+          spend_date: spendDate,
+          note,
+          created_by: gate.user.id,
+        })
+        .select('id')
+        .single();
+      if (error) throw error;
+      await logAdminAction(admin, gate.user.id, 'record_campaign_spend', {
+        id: data?.id, channel, campaign, amount, spendDate,
+      });
+      return NextResponse.json({
+        ok: true,
+        id: data?.id,
+        message: `Dépense enregistrée : ${Math.round(amount).toLocaleString('fr-FR')} FCFA — ${channel} / ${campaign}.`,
+      });
+    } catch (e) {
+      const missing = e?.code === 'PGRST205' || e?.code === '42P01' || /campaign_spend/i.test(e?.message || '');
+      return NextResponse.json(
+        {
+          ok: false,
+          error: missing
+            ? "Table campaign_spend absente — appliquez la migration 0007_acquisition.sql."
+            : "L'enregistrement de la dépense a échoué.",
+        },
+        { status: missing ? 503 : 500 }
+      );
+    }
+  }
+
+  if (action === 'delete_campaign_spend') {
+    const id = Number(body.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return NextResponse.json({ ok: false, error: 'Identifiant invalide.' }, { status: 400 });
+    }
+    try {
+      // Read before delete so the audit trail keeps what was removed.
+      const { data: row } = await admin
+        .from('campaign_spend')
+        .select('channel,campaign,amount,spend_date')
+        .eq('id', id)
+        .maybeSingle();
+      const { error } = await admin.from('campaign_spend').delete().eq('id', id);
+      if (error) throw error;
+      await logAdminAction(admin, gate.user.id, 'delete_campaign_spend', { id, ...(row || {}) });
+      return NextResponse.json({ ok: true, message: 'Dépense supprimée.' });
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: 'La suppression a échoué.' }, { status: 500 });
     }
   }
 

@@ -3,18 +3,21 @@
 // Reads live data from Supabase (`community_goals` is public-readable via RLS
 // `goals: read all`; participant/contribution counts are derived from
 // `community_goal_contributions`, since the Supabase schema has no separate
-// participants table). Falls back to illustrative demo goals when Supabase is
-// not configured or nothing has been seeded yet, so the screen always renders.
+// participants table).
 //
-// Integrity: money moves ONLY through the Supabase adjust_balance() RPC and
-// contributions accrue server-side from real gameplay (the game server calls
-// contributeToActiveGoals() as bets settle). This module therefore never writes
-// balances or fabricates contributions from the client. A server-authoritative
-// contribution RPC can be wired in later — see contributeToGoal() below.
+// HONESTY: this module used to fall back to three invented goals with 214 and
+// 156 "participants" whenever nothing was seeded. A flagged fabrication is
+// still a fabrication — it put fake community activity on a real-money product
+// and it screenshotted like the real thing. There is no demo dataset any more:
+// with no goals, the page says so, and the admin console is where a real one
+// gets created (/admin → Tournois & Objectifs).
+//
+// Integrity: money moves ONLY through the server. contributeToGoal() posts to
+// /api/community/contribute, which debits via the adjust_balance() RPC, writes
+// the ledger row, and recomputes the goal total from that ledger. This module
+// never writes a balance and never invents progress.
 
 import { getSupabase } from '@/lib/supabase/client';
-
-const HOUR = 3600 * 1000;
 
 // ---- normalization ---------------------------------------------------------
 // Tolerant of both the canonical Supabase columns and the legacy naming, so a
@@ -81,9 +84,12 @@ async function attachCounts(sb, goals, userId) {
 }
 
 // ---- reads -----------------------------------------------------------------
+// Returns { active, completed, unavailable }. `unavailable` distinguishes
+// "the backend is unreachable" (a fault to report) from "there are no goals
+// yet" (an honest, invitable emptiness) — the page words them differently.
 export async function fetchCommunityGoals(userId = null) {
   const sb = getSupabase();
-  if (!sb) return { active: demoActive(), completed: demoCompleted(), demo: true };
+  if (!sb) return { active: [], completed: [], unavailable: true };
 
   const [activeRes, completedRes] = await Promise.all([
     sb.from('community_goals').select('*').eq('status', 'active').order('start_time', { ascending: false }),
@@ -95,22 +101,16 @@ export async function fetchCommunityGoals(userId = null) {
       .limit(12),
   ]);
 
-  // Table unreachable / missing → keep the screen alive with a demo preview.
   if (activeRes.error && completedRes.error) {
-    return { active: demoActive(), completed: demoCompleted(), demo: true };
+    return { active: [], completed: [], unavailable: true };
   }
 
   let active = (activeRes.data || []).map((r) => normalizeGoal(r));
   let completed = (completedRes.data || []).map((r) => normalizeGoal(r));
 
-  // Nothing seeded yet → show an illustrative preview (clearly flagged in the UI).
-  if (!active.length && !completed.length) {
-    return { active: demoActive(), completed: demoCompleted(), demo: true };
-  }
-
   active = await attachCounts(sb, active, userId);
   completed = await attachCounts(sb, completed, userId);
-  return { active, completed, demo: false };
+  return { active, completed, unavailable: false };
 }
 
 export async function fetchUserCommunityGoals(userId) {
@@ -136,124 +136,41 @@ export async function fetchUserCommunityGoals(userId) {
 }
 
 // ---- contribute ------------------------------------------------------------
-// Contributions to community goals are server-authoritative and accrue from
-// real gameplay. We therefore do NOT insert contribution rows from the client.
-// When the backend ships a SECURITY DEFINER RPC, enable it by setting
-// NEXT_PUBLIC_COMMUNITY_CONTRIBUTE_RPC=1; the expected contract is:
-//   rpc('contribute_to_community_goal', { p_goal, p_bet_amount }) -> { ... }
-// Until then this returns { ok:false, code:'gameplay' } and the UI guides the
-// player to the table, where their winning bets feed active goals automatically.
-export async function contributeToGoal({ goalId, betAmount, userId }) {
+// Server-authoritative. POST /api/community/contribute debits the pledge with
+// adjust_balance(), inserts the ledger row (refunding through the same RPC if
+// the insert fails), recomputes current_amount from the ledger and auto-
+// completes the goal at target. The client only carries the intent + token.
+const CONTRIBUTE_ERRORS = {
+  unauthorized: 'Ta session a expiré. Reconnecte-toi.',
+  not_found: 'Objectif introuvable.',
+  goal_closed: 'Cet objectif est clôturé.',
+  goal_expired: 'Cet objectif a expiré.',
+  insufficient_funds: 'Solde insuffisant.',
+  below_minimum: 'Montant sous le minimum.',
+  above_maximum: 'Montant au-dessus du maximum.',
+  unavailable: 'Service communautaire indisponible.',
+};
+
+export async function contributeToGoal({ goalId, amount }) {
   const sb = getSupabase();
-  const rpcEnabled = process.env.NEXT_PUBLIC_COMMUNITY_CONTRIBUTE_RPC === '1';
-  if (!sb || !userId || !rpcEnabled) return { ok: false, code: 'gameplay' };
+  if (!sb) return { ok: false, message: CONTRIBUTE_ERRORS.unavailable };
   try {
-    const { data, error } = await sb.rpc('contribute_to_community_goal', {
-      p_goal: goalId,
-      p_bet_amount: betAmount,
+    const { data: { session } = {} } = await sb.auth.getSession();
+    const token = session?.access_token;
+    if (!token) return { ok: false, message: CONTRIBUTE_ERRORS.unauthorized };
+
+    const res = await fetch('/api/community/contribute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ goalId, amount }),
     });
-    if (error) return { ok: false, code: 'error', message: error.message };
-    return { ok: true, data };
-  } catch (e) {
-    return { ok: false, code: 'error', message: e?.message };
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json.ok) return { ok: true, data: json };
+    return {
+      ok: false,
+      message: json.message || CONTRIBUTE_ERRORS[json.error] || "La contribution n'a pas pu être enregistrée.",
+    };
+  } catch {
+    return { ok: false, message: 'Erreur réseau. Réessaie.' };
   }
-}
-
-// ---- demo preview data -----------------------------------------------------
-// Illustrative only. Always surfaced behind a visible "Aperçu" flag so it is
-// never mistaken for live community activity.
-function demoActive() {
-  const now = Date.now();
-  return [
-    normalizeGoal(
-      {
-        id: 'demo-a1',
-        title: 'La Tour de Yaoundé',
-        description:
-          "Toute la communauté grimpe ensemble. Atteignez la cagnotte partagée avant la fin du week-end et débloquez la récompense pour chaque participant.",
-        target_amount: 5_000_000,
-        current_amount: 3_120_000,
-        reward_type: 'cash_reward',
-        reward_value: 50_000,
-        min_bet_amount: 500,
-        max_bet_amount: 50_000,
-        start_time: new Date(now - 30 * HOUR).toISOString(),
-        end_time: new Date(now + 42 * HOUR).toISOString(),
-        status: 'active',
-      },
-      { participantCount: 214, contributionCount: 1873 }
-    ),
-    normalizeGoal(
-      {
-        id: 'demo-a2',
-        title: 'Fièvre du week-end',
-        description:
-          "Un multiplicateur bonus pour tout le monde si la communauté franchit la barre avant dimanche soir. Chaque encaissement compte.",
-        target_amount: 2_000_000,
-        current_amount: 1_664_000,
-        reward_type: 'bonus_multiplier',
-        reward_value: 2,
-        min_bet_amount: 200,
-        max_bet_amount: null,
-        start_time: new Date(now - 12 * HOUR).toISOString(),
-        end_time: new Date(now + 8 * HOUR).toISOString(),
-        status: 'active',
-      },
-      { participantCount: 156, contributionCount: 1204 }
-    ),
-    normalizeGoal(
-      {
-        id: 'demo-a3',
-        title: 'Le Défi des grimpeurs',
-        description:
-          "Objectif longue durée : un pari gratuit offert à chaque participant lorsque la cagnotte est remplie. On y va, pilier par pilier.",
-        target_amount: 10_000_000,
-        current_amount: 2_420_000,
-        reward_type: 'free_bet',
-        reward_value: 10_000,
-        min_bet_amount: 1_000,
-        max_bet_amount: 100_000,
-        start_time: new Date(now - 20 * HOUR).toISOString(),
-        end_time: new Date(now + 120 * HOUR).toISOString(),
-        status: 'active',
-      },
-      { participantCount: 88, contributionCount: 402 }
-    ),
-  ];
-}
-
-function demoCompleted() {
-  const now = Date.now();
-  return [
-    normalizeGoal(
-      {
-        id: 'demo-c1',
-        title: 'Rush de la rentrée',
-        description: 'Cagnotte remplie en un temps record — récompense cash distribuée à tous les participants.',
-        target_amount: 3_000_000,
-        current_amount: 3_000_000,
-        reward_type: 'cash_reward',
-        reward_value: 30_000,
-        start_time: new Date(now - 200 * HOUR).toISOString(),
-        end_time: new Date(now - 26 * HOUR).toISOString(),
-        status: 'completed',
-      },
-      { participantCount: 301, contributionCount: 2551 }
-    ),
-    normalizeGoal(
-      {
-        id: 'demo-c2',
-        title: 'La Nuit des piliers',
-        description: 'Objectif nocturne accompli ensemble — une fonction spéciale débloquée pour la communauté.',
-        target_amount: 1_500_000,
-        current_amount: 1_500_000,
-        reward_type: 'special_feature',
-        reward_value: 1,
-        start_time: new Date(now - 340 * HOUR).toISOString(),
-        end_time: new Date(now - 120 * HOUR).toISOString(),
-        status: 'completed',
-      },
-      { participantCount: 142, contributionCount: 998 }
-    ),
-  ];
 }

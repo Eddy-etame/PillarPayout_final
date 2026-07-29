@@ -7,7 +7,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { formatFCFA, formatNumber, formatMultiplier } from '@/lib/format';
 import { Button, Card, Panel, Input, Badge, StatTile, Tabs, Spinner, Modal, useToast } from '@/components/ui';
@@ -207,22 +206,25 @@ function GoalRow({ goal, index, joined, onOpen }) {
 }
 
 /* ---- empty state --------------------------------------------------------- */
-function Empty({ children }) {
+// Honest and inviting, in the product's voice. No invented goal ever stands in
+// for a real one — when there is nothing, the page says there is nothing.
+function Empty({ title, children, action }) {
   return (
     <Panel className={styles.empty}>
       <IconTarget size={40} className={styles.emptyIcon} />
+      {title && <p className={styles.emptyTitle}>{title}</p>}
       <p className="pp-muted" style={{ margin: 0 }}>{children}</p>
+      {action}
     </Panel>
   );
 }
 
 /* ---- page ---------------------------------------------------------------- */
 export default function CommunityPage() {
-  const router = useRouter();
   const toast = useToast();
   const { user, loading: authLoading } = useAuth();
 
-  const [data, setData] = useState({ active: [], completed: [], demo: false });
+  const [data, setData] = useState({ active: [], completed: [], unavailable: false });
   const [userGoals, setUserGoals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -265,6 +267,7 @@ export default function CommunityPage() {
     const active = data.active || [];
     return {
       pooled: active.reduce((s, g) => s + g.currentAmount, 0),
+      target: active.reduce((s, g) => s + g.targetAmount, 0),
       activeCount: active.length,
       participants: active.reduce((s, g) => s + (g.participantCount || 0), 0),
       completed: (data.completed || []).length,
@@ -284,6 +287,9 @@ export default function CommunityPage() {
   const openGoal = (goal) => { setSelected(goal); setAmount(''); };
   const closeGoal = () => setSelected(null);
 
+  // Real money leaves the wallet here. The client validates for a fast, kind
+  // error message; the server re-validates every bound and is the only thing
+  // that can actually move the balance (adjust_balance() inside the API route).
   const submitContribution = async () => {
     if (!selected) return;
     const amt = parseFloat(amount);
@@ -293,18 +299,17 @@ export default function CommunityPage() {
 
     setSubmitting(true);
     try {
-      const r = await contributeToGoal({ goalId: selected.id, betAmount: amt, userId: user?.id });
+      const r = await contributeToGoal({ goalId: selected.id, amount: amt });
       if (r.ok) {
-        toast.success('Contribution enregistrée. Merci de soutenir la communauté !');
+        toast.success(
+          r.data?.completed
+            ? `Objectif atteint ! ${formatFCFA(amt)} — la récompense est débloquée.`
+            : `${formatFCFA(amt)} ajoutés à la cagnotte. Merci.`
+        );
         closeGoal();
         load();
-      } else if (r.code === 'error') {
-        toast.error(r.message || "La contribution n'a pas pu être enregistrée.");
       } else {
-        // Server-authoritative model: contributions accrue from real gameplay.
-        toast.info('Vos contributions s’accumulent à chaque partie gagnée. Bonne chance sur la tour !');
-        closeGoal();
-        router.push('/play');
+        toast.error(r.message || "La contribution n'a pas pu être enregistrée.");
       }
     } finally {
       setSubmitting(false);
@@ -313,10 +318,19 @@ export default function CommunityPage() {
 
   const list = tab === 'active' ? data.active : tab === 'completed' ? data.completed : userGoals;
   const allowContribute = tab === 'active';
-  const emptyMsg = {
-    active: 'Aucun objectif communautaire actif pour le moment. Revenez bientôt !',
-    mine: "Vous n’avez encore contribué à aucun objectif. Jouez pour rejoindre la communauté !",
-    completed: 'Aucun objectif terminé pour l’instant. Contribuez pour débloquer les récompenses !',
+  const emptyState = {
+    active: {
+      title: 'Aucun objectif ouvert — pour l’instant.',
+      body: 'La première cagnotte partagée n’a pas encore été lancée. Quand elle le sera, elle s’affichera ici avec sa progression au franc près, en direct.',
+    },
+    mine: {
+      title: 'Vous n’avez encore rien mis dans la cagnotte.',
+      body: 'Dès votre première contribution à un objectif actif, elle apparaît ici — montant, part et récompense à la clé.',
+    },
+    completed: {
+      title: 'Aucun objectif atteint pour le moment.',
+      body: 'Le premier objectif rempli reste affiché ici, définitivement, avec le montant réellement collecté.',
+    },
   }[tab];
 
   const selReward = selected ? rewardMeta(selected.rewardType, selected.rewardValue) : null;
@@ -340,22 +354,39 @@ export default function CommunityPage() {
           <Badge tone="gold" dot>Objectifs partagés</Badge>
           <Badge tone="mint">Récompenses collectives</Badge>
           <Badge>Provablement équitable</Badge>
-          {data.demo && <Badge tone="crash">Aperçu — données de démonstration</Badge>}
+          {data.unavailable && <Badge tone="crash">Service momentanément indisponible</Badge>}
         </Reveal>
       </header>
 
-      {/* summary — asymmetric editorial band, one dominant number */}
-      {/* The demo dataset is honestly flagged in the hero, but a 7-figure gold
-          numeral travels further than a small badge — anyone screenshotting this
-          band would spread a number that is not real money. Mark the figure
-          itself, at the figure. */}
-      <Reveal as="section" variant="up" className={styles.band} data-demo={data.demo ? 'true' : undefined} aria-label="Résumé communautaire">
+      {/* summary — asymmetric editorial band, one dominant number.
+          Every figure below is a live sum of the contributions ledger. There is
+          no demo dataset behind it any more: a zero here means zero, which is
+          the only number that can be screenshotted without lying. */}
+      <Reveal as="section" variant="up" className={styles.band} aria-label="Résumé communautaire">
         <div className={styles.bandHero}>
-          <span className={styles.bandLabel}>
-            Cagnotte communautaire active
-            {data.demo && <em className={styles.demoFlag}>exemple — pas de l’argent réel</em>}
-          </span>
-          <CountUp as="span" className={styles.bandValue} value={summary.pooled} duration={1500} format={formatFCFA} />
+          {/* A monumental gold "0 FCFA" reads as a dead product. When nothing
+              has been pledged yet, name the goal that is waiting instead — the
+              truth, and a better invitation. */}
+          {summary.pooled > 0 ? (
+            <>
+              <span className={styles.bandLabel}>Cagnotte communautaire active</span>
+              <CountUp as="span" className={styles.bandValue} value={summary.pooled} duration={1500} format={formatFCFA} />
+            </>
+          ) : summary.target > 0 ? (
+            <>
+              <span className={styles.bandLabel}>Objectif à remplir</span>
+              <CountUp as="span" className={styles.bandValue} value={summary.target} duration={1500} format={formatFCFA} />
+              <span className={styles.bandNote}>La cagnotte est encore vide. Le premier franc sera le vôtre.</span>
+            </>
+          ) : (
+            <>
+              <span className={styles.bandLabel}>Cagnotte communautaire</span>
+              <span className={`${styles.bandValue} ${styles.bandWord}`}>Aucune ouverte</span>
+              <span className={styles.bandNote}>
+                Dès qu’un objectif est lancé, sa cagnotte s’affiche ici et monte à chaque contribution réelle.
+              </span>
+            </>
+          )}
         </div>
         <dl className={styles.bandStats}>
           <div>
@@ -409,7 +440,18 @@ export default function CommunityPage() {
           <Button variant="gold" onClick={load}>Réessayer</Button>
         </Panel>
       ) : !list || list.length === 0 ? (
-        <Empty>{emptyMsg}</Empty>
+        <Empty
+          title={emptyState.title}
+          action={
+            tab === 'active' ? (
+              <Link href="/play" className="pp-btn pp-btn--gold pp-btn--sm" style={{ marginTop: 'var(--pp-s3)' }}>
+                Jouer en attendant
+              </Link>
+            ) : null
+          }
+        >
+          {emptyState.body}
+        </Empty>
       ) : (
         <div className={styles.goals}>
           <FeaturedGoal
@@ -479,10 +521,11 @@ export default function CommunityPage() {
                   <>
                     <div className={styles.contribRow}>
                       <Input
-                        label="Montant de mise (FCFA)"
+                        label="Votre contribution (FCFA)"
                         type="number"
                         inputMode="numeric"
                         min={selected.minBetAmount || 0}
+                        max={selected.maxBetAmount || undefined}
                         step="100"
                         placeholder={selected.minBetAmount ? String(selected.minBetAmount) : 'Montant'}
                         value={amount}
@@ -490,11 +533,11 @@ export default function CommunityPage() {
                       />
                     </div>
                     <Button variant="gold" block loading={submitting} onClick={submitContribution} style={{ marginTop: 10 }}>
-                      Contribuer en jouant
+                      Contribuer {parseFloat(amount) > 0 ? `· ${formatFCFA(parseFloat(amount))}` : ''}
                     </Button>
                     <div className={styles.playNote}>
-                      Les contributions s’accumulent à partir de vos parties gagnées pendant qu’un objectif est actif —
-                      votre mise vous emmène directement à la tour.
+                      Le montant est débité de votre solde et va directement dans la cagnotte partagée. La progression
+                      affichée est recalculée depuis le registre des contributions — jamais estimée.
                     </div>
                   </>
                 ) : (

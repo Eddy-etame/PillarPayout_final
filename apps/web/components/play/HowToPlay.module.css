@@ -1,0 +1,53 @@
+/* HowToPlay modal body — AURUM tokens only, mobile-first. */
+
+.rule {
+  margin: 0 0 14px;
+  padding: 11px 13px;
+  border-radius: var(--pp-r-sm);
+  border: 1px solid rgba(255, 176, 32, 0.3);
+  background: linear-gradient(180deg, rgba(255, 176, 32, 0.1), rgba(255, 176, 32, 0.03));
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--pp-text-muted);
+}
+.rule b { color: var(--pp-gold-hot); }
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--pp-line);
+}
+.list li b {
+  font-family: var(--pp-font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--pp-text);
+}
+.list li span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pp-text-muted);
+}
+
+.more {
+  display: block;
+  margin-top: 16px;
+  min-height: 44px;
+  padding-top: 13px;
+  border-top: 1px solid var(--pp-line-soft);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--pp-text-dim);
+  text-align: center;
+}
+.more:hover { color: var(--pp-gold); }

@@ -20,9 +20,12 @@ import { useDemoGame } from '@/hooks/useDemoGame';
 import { formatMoney, formatAmount, betPresets, resolveDefaultBet, FALLBACK } from '@/lib/locale';
 import { demoCopy, DEMO_KEYS } from '@/lib/demo';
 import { track } from '@/lib/analytics';
+import { buildInviteShare, canNativeShare, shareOrCopy } from '@/lib/share';
 import ConvertCta from '@/components/play/ConvertCta';
 import CashoutFlash from '@/components/play/CashoutFlash';
 import AgeGate from '@/components/AgeGate';
+import FirstRunCoach from '@/components/play/FirstRunCoach';
+import HowToPlay from '@/components/play/HowToPlay';
 import styles from './play.module.css';
 
 // SSR-stable initial stake: Cameroon / FCFA default, variant A (deterministic —
@@ -110,7 +113,9 @@ export default function Play() {
   const toast = useToast();
   const loc = useLocale();
   const pathname = usePathname();
-  const { user, loading: authLoading } = useAuth();
+  // `profile` carries the referral_code — the whole share loop hangs off it, so
+  // it is read here and not re-fetched anywhere else on this route.
+  const { user, profile, loading: authLoading } = useAuth();
 
   // Guest = no Supabase session (also the case when Supabase isn't configured).
   // Guests play with client-side virtual credits (DÉMO) against the real live
@@ -132,6 +137,10 @@ export default function Play() {
   const [chatText, setChatText] = useState('');
   const [busy, setBusy] = useState(false);
   const [fairOpen, setFairOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false); // permanent "Comment jouer" modal
+  // The 18+ gate owns the screen first. The first-run coach only speaks once
+  // the gate is satisfied (members never see a gate, so it is free for them).
+  const [ageCleared, setAgeCleared] = useState(false);
   const [uid, setUid] = useState(null);
   const [muted, setMutedState] = useState(false);
   // one-shot payload for the shareable win frame (null = dormant, costs nothing)
@@ -139,6 +148,12 @@ export default function Play() {
   // Conversion CTA: { variant, amount } | null. Fired at demo emotional peaks.
   const [cta, setCta] = useState(null);
   const ctaGate = useRef({ lastEventId: 0, lastShownRound: -99, dismissals: 0, seen: {} });
+  // The win frame and the conversion sheet both fire off a cash-out. These two
+  // refs order them: while a frame is on screen the sheet waits here and opens
+  // when the frame finishes. Refs, not state — showCta is a useCallback and
+  // reading state there would need it in the deps, re-creating it every round.
+  const winFlashRef = useRef(false);
+  const pendingCta = useRef(null);
   const autoFired = useRef(false);
   const chatlogRef = useRef(null);
   const menuRef = useRef(null);
@@ -158,6 +173,13 @@ export default function Play() {
   useEffect(() => {
     if (typeof window !== 'undefined') setUid(localStorage.getItem('pp_uid'));
   }, []);
+
+  // ---- First-run coach gating -------------------------------------------
+  // Guests must clear the 18+ gate first; members arrive already verified.
+  // Either way we wait for auth to resolve so the coach never starts, then
+  // finds itself behind a gate that appears a tick later.
+  const onAgeCleared = useCallback(() => setAgeCleared(true), []);
+  const coachReady = !authLoading && (!isGuest || ageCleared);
 
   // ---- In-game nav dropdown: active route + close on Escape / outside click --
   const isActive = useCallback(
@@ -199,6 +221,24 @@ export default function Play() {
     primeAudio(); // unlock the AudioContext inside a real user gesture
     toggleMute();
   }, []);
+
+  // ---- Invite: the standing share entry point ------------------------------
+  // /profile already holds the referral panel, but nobody leaves a live table to
+  // go find it. This is the same link, one tap from the board — and it is a
+  // BUTTON the player has to press, never a prompt that appears on its own. A
+  // guest has no code, so their link is the bare domain (lib/share decides).
+  const onInvite = useCallback(async () => {
+    setMenuOpen(false);
+    const payload = buildInviteShare({ code: profile?.referral_code });
+    track('share_invite_click', {
+      where: 'play_topbar',
+      has_code: Boolean(profile?.referral_code),
+      native: canNativeShare(),
+    });
+    const result = await shareOrCopy(payload, { where: 'play_topbar' });
+    if (result === 'copied') toast.success('Message et lien copiés — collez-les sur WhatsApp.');
+    else if (result === 'failed') toast.error('Partage impossible sur cet appareil.');
+  }, [profile?.referral_code, toast]);
 
   // ---- Sound: rising-tension climb tick — pitch tracks the multiplier ----
   useEffect(() => {
@@ -327,7 +367,16 @@ export default function Play() {
       // of that exact second for someone without an account. Firing both stacks
       // two celebrations and the modal simply covers the frame — verified by
       // screenshot. One moment per win: convert the guest, reward the member.
-      if (!isGuest) setWinFlash({ multiplier: mult, payout: money(res.payout), at: Date.now() });
+      // GUESTS GET IT TOO — and they are the ones who forward things.
+      // This was gated to members on the reasoning that a guest's second is
+      // better spent on the signup sheet. That was wrong twice over: the frame
+      // is already built for demo (a `demo` prop, an "ENCAISSÉ · DÉMO" label and
+      // share text that names the winnings as demo), so the gate made all of
+      // that dead code; and a guest with no account is precisely the person
+      // whose screenshot brings three more. Nothing is lost — showCta now
+      // QUEUES behind the frame and opens the instant it finishes.
+      winFlashRef.current = true;
+      setWinFlash({ multiplier: mult, payout: money(res.payout), at: Date.now() });
       toast.success(isGuest ? dc.cashed(money(res.payout), mult) : `Encaissé · +${money(res.payout)} @ ${mult}`);
     } else if (res && res.ok === false && res.error) toast.error(errFr(res.error));
     return res;
@@ -368,14 +417,29 @@ export default function Play() {
   // guest dismisses twice (the passive locked-winnings bar carries on regardless).
   // Returns TRUE only when the modal actually opened. Callers must not burn a
   // once-only flag on a `false` — see markSeen below.
+  // `multStr` only feeds the guest SHARE text ("encaissé à 4.21× pour +X de
+  // gains démo") — the headline copy has never used it and still doesn't.
   const showCta = useCallback(
-    (variant, amountStr = '') => {
+    (variant, amountStr = '', multStr = '') => {
       const gate = ctaGate.current;
       if (cta) return false; // one at a time
       if (gate.dismissals >= 2 && variant !== 'exit' && variant !== 'locked') return false;
       if (demo.rounds - gate.lastShownRound < 2 && variant !== 'locked' && variant !== 'exit') return false;
       gate.lastShownRound = demo.rounds;
-      setCta({ variant, amount: amountStr });
+
+      // QUEUE BEHIND THE WIN FRAME.
+      // Both used to fire off the same cash-out event in the same tick, so the
+      // signup sheet opened ~120ms after a win and buried the branded frame for
+      // its whole life. The win second is the product's only forward-able
+      // moment — a WhatsApp-first cold start is a screenshot plan — so the
+      // frame gets it alone, and the sheet opens the instant it finishes
+      // (CashoutFlash onDone). Nothing is skipped, only ordered: the once-only
+      // flags still mark as shown because we return true either way.
+      if (winFlashRef.current) {
+        pendingCta.current = { variant, amount: amountStr, mult: multStr };
+        return true;
+      }
+      setCta({ variant, amount: amountStr, mult: multStr });
       return true;
     },
     [cta, demo.rounds]
@@ -401,9 +465,9 @@ export default function Play() {
   // measured: seen={firstWin,firstLoss,milestone} after 7 rounds with only the
   // win prompt ever rendered. Two thirds of the funnel silently never fired.
   const showOnce = useCallback(
-    (key, variant, amountStr = '') => {
+    (key, variant, amountStr = '', multStr = '') => {
       if (isSeen(key)) return false;
-      if (!showCta(variant, amountStr)) return false;
+      if (!showCta(variant, amountStr, multStr)) return false;
       markSeen(key);
       return true;
     },
@@ -425,9 +489,10 @@ export default function Play() {
     gate.lastEventId = demo.event.id;
     const ev = demo.event;
     if (ev.type === 'win') {
+      const evMult = formatMultiplier(ev.multiplier);
       // First win always converts hardest; afterwards only notable wins (≥2×).
-      if (!showOnce('firstWin', 'win', money(ev.amount)) && isSeen('firstWin') && ev.multiplier >= 2)
-        showCta('win', money(ev.amount));
+      if (!showOnce('firstWin', 'win', money(ev.amount), evMult) && isSeen('firstWin') && ev.multiplier >= 2)
+        showCta('win', money(ev.amount), evMult);
     } else if (ev.type === 'loss') {
       // Don't pile on every crash — first loss, then sparingly.
       showOnce('firstLoss', 'loss', money(ev.amount));
@@ -635,10 +700,35 @@ export default function Play() {
       {/* ---- HARD 18+ gate: the demo must not open to a minor. Guests only —
              members already passed the age check at signup. Persisted, so a
              returning adult is never nagged. ---- */}
-      {isGuest && <AgeGate active={isGuest} />}
+      {isGuest && <AgeGate active={isGuest} onCleared={onAgeCleared} />}
 
-      {/* the shareable payoff frame — fires on every successful cash-out */}
-      <CashoutFlash win={winFlash} onDone={() => setWinFlash(null)} />
+      {/* ---- FIRST RUN: the 3-beat coach. Skippable, non-blocking, once. ---- */}
+      <FirstRunCoach
+        ready={coachReady}
+        betPlaced={!!myBet}
+        onHelp={() => setHowOpen(true)}
+      />
+      <HowToPlay open={howOpen} onClose={() => setHowOpen(false)} />
+
+      {/* The shareable payoff frame — fires on every successful cash-out.
+          `code` is what turns a screenshot into an ATTRIBUTED click: without it
+          the frame still shares, but on the bare domain (see lib/share). */}
+      <CashoutFlash
+        win={winFlash}
+        code={profile?.referral_code || ''}
+        demo={isGuest}
+        onDone={() => {
+          setWinFlash(null);
+          // The frame is done — hand the screen to the conversion sheet that
+          // queued behind it (if any). This is the whole ordering: win, then ask.
+          winFlashRef.current = false;
+          const q = pendingCta.current;
+          if (q) {
+            pendingCta.current = null;
+            setCta(q);
+          }
+        }}
+      />
 
       {/* ---- Top bar ---- */}
       <header className={styles.topbar}>
@@ -677,6 +767,30 @@ export default function Play() {
                   {n.label}
                 </Link>
               ))}
+              {/* The permanent "how do I play this" escape hatch, reachable from
+                  the top of the screen — on a phone the bet console (which
+                  carries the same link) is below the fold. */}
+              <button
+                type="button"
+                className={`${styles.navLink} ${styles.navHelp}`}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setHowOpen(true);
+                }}
+              >
+                Comment jouer
+              </button>
+              {/* Same action as the top-bar icon, but labelled — the icon alone
+                  is discoverable by nobody on their first session. */}
+              <button type="button" className={styles.navShare} onClick={onInvite}>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3" />
+                  <circle cx="6" cy="12" r="3" />
+                  <circle cx="18" cy="19" r="3" />
+                  <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+                </svg>
+                Inviter un ami
+              </button>
             </nav>
           )}
         </div>
@@ -715,6 +829,30 @@ export default function Play() {
             <span className={styles.demoTag} title={dc.virtualNote}>
               {dc.demo}
             </span>
+          )}
+          {/* One tap, prefilled, never nagging: the only growth control on the
+              board, and it never announces itself.
+              MEMBERS ONLY in the bar — not gatekeeping, arithmetic. At 390px a
+              guest's row already carries the DÉMO chip, and a sixth 44px target
+              overflows the bar on the exact device 90% of this market uses.
+              Guests keep the same action, labelled, in the menu below, plus the
+              share row on their demo-win CTA. Only a member has a code to give
+              away anyway — a guest's link cannot be attributed to them. */}
+          {!isGuest && (
+            <button
+              type="button"
+              className={styles.shareBtn}
+              onClick={onInvite}
+              aria-label="Inviter un ami — partager mon lien"
+              title="Inviter un ami"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+              </svg>
+            </button>
           )}
           <button
             type="button"
@@ -770,10 +908,23 @@ export default function Play() {
       <div className={styles.board}>
         {/* LEFT — bet console */}
         <aside className={`${styles.panel} ${styles.console}`}>
-          <h2 className={styles.panelHead}>Placez votre mise</h2>
+          {/* The permanent "comment jouer" affordance. The first-run coach fires
+              once; this never goes away, and it sits on the panel a confused
+              newcomer is already staring at. Copy comes from /support. */}
+          <div className={styles.panelHeadRow}>
+            <h2 className={styles.panelHead}>Placez votre mise</h2>
+            <button
+              type="button"
+              className={styles.howBtn}
+              onClick={() => setHowOpen(true)}
+              aria-haspopup="dialog"
+            >
+              <span aria-hidden="true">?</span> Comment jouer
+            </button>
+          </div>
 
           <label className={styles.fieldLabel}>Montant de la mise</label>
-          <div className={styles.stepper}>
+          <div className={styles.stepper} data-coach="stake">
             <button
               type="button"
               aria-label="Diminuer"
@@ -868,6 +1019,7 @@ export default function Play() {
             disabled={action.disabled}
             onClick={onAction}
             className={`${styles.action}${action.extra ? ` ${action.extra}` : ''}`}
+            data-coach="action"
           >
             {action.label}
           </Button>
@@ -912,11 +1064,19 @@ export default function Play() {
 
         {/* CENTER — stage */}
         <section className={styles.stageCol}>
-          <div className={styles.stage}>
+          <div className={styles.stage} data-coach="tower">
             {/* The stage is a modest box, not the whole viewport — it can afford
                 a touch more resolution than the landing hero, but never the raw
                 dpr of a 2× laptop panel. */}
             <Tower3D multiplier={g.multiplier} phase={g.phase} crashPoint={g.crashPoint} dprCap={1.5} />
+
+            {/* THE IMPACT — a shockwave across the stage the instant the tower
+                falls. The canvas already collapses, but nothing outside it moved,
+                so a crash landed as a state change rather than an event you feel.
+                Keyed by roundId: React mounts a fresh node every round, which is
+                what makes the one-shot animation replay on EVERY crash instead of
+                firing once and staying dead for the rest of the session. */}
+            {g.phase === 'crashed' && <span key={g.roundId} className={styles.crashImpact} aria-hidden="true" />}
 
             <div className={styles.readout}>
               <div className={`${styles.mult} ${multClass}`}>
@@ -1128,6 +1288,7 @@ export default function Play() {
           open={!!cta}
           variant={cta?.variant || 'win'}
           amount={cta?.amount || ''}
+          mult={cta?.mult || ''}
           loc={loc}
           onClose={closeCta}
           onConverted={onConverted}

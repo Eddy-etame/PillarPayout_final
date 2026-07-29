@@ -4,8 +4,11 @@
 //          renseigne profiles.referred_by et crée une ligne `referrals` (status 'pending').
 //          Fait tourner les garde-fous anti-abus (lib/fraud) : auto-parrainage,
 //          multi-comptes même appareil / même IP, capture d'empreinte device+IP.
-//   GET  → renvoie les stats d'un ambassadeur (clics / inscriptions / actifs / gains)
-//          + les règles du programme (mise minimale, bonus, délai de paiement).
+//   GET  → renvoie le TABLEAU DE BORD de l'ambassadeur : le tunnel complet
+//          (clics attribués → inscriptions → joueurs ayant misé → total misé)
+//          et les gains en trois états (EN ATTENTE / QUALIFIÉ / VERSÉ), plus le
+//          détail par filleul et les règles du programme (mise minimale, bonus,
+//          délai de paiement). Tout est calculé côté serveur.
 //
 // Modèle d'auth : Bearer <supabase access token> → admin.auth.getUser(token).
 // Intégrité argent réel : AUCUN gain n'est crédité ici. La récompense de parrainage
@@ -63,8 +66,32 @@ async function insertReferral(admin, base, extra) {
   return error;
 }
 
+// Le clic qui a produit cette inscription. L'id vient du cookie httpOnly `pp_rc`
+// posé par /r/<code> — le client ne peut ni le lire ni le fabriquer. On ne
+// l'accepte QUE si le code du clic est bien celui qu'on applique : la campagne
+// est donc toujours celle du serveur, jamais une étiquette envoyée par le client.
+async function resolveClick(admin, request, code) {
+  const raw = request?.cookies?.get?.('pp_rc')?.value;
+  const id = Number(raw);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  try {
+    const { data } = await admin
+      .from('referral_clicks')
+      .select('id, code, campaign, source, converted_user_id')
+      .eq('id', id)
+      .maybeSingle();
+    if (!data || String(data.code).toLowerCase() !== code) return null;
+    return data;
+  } catch {
+    return null; // table absente (pré-migration 0009) → attribution silencieuse
+  }
+}
+
 /* ---------------------------------------------------------------------- POST */
-// Body: { code, fingerprint? }. L'utilisateur authentifié = le nouveau filleul.
+// Body: { code?, fingerprint? }. L'utilisateur authentifié = le nouveau filleul.
+// À défaut de `code` dans le corps, on retombe sur le cookie `pp_ref` déposé par
+// /r/<code> — c'est ce qui permet à un joueur venu d'un lien WhatsApp de rester
+// attribué à son parrain même s'il s'inscrit trois écrans plus loin.
 export async function POST(request) {
   const admin = getSupabaseAdmin();
   if (!admin) return json({ error: 'Service de parrainage indisponible.' }, 503);
@@ -79,7 +106,8 @@ export async function POST(request) {
     return json({ error: 'Requête invalide.' }, 400);
   }
 
-  const code = String(body?.code || '').trim().toLowerCase();
+  const cookieCode = request?.cookies?.get?.('pp_ref')?.value || '';
+  const code = String(body?.code || cookieCode || '').trim().toLowerCase();
   if (!code) return json({ error: 'Code de parrainage requis.' }, 400);
 
   // Capture the device + IP fingerprint of the FILLEUL from this very request.
@@ -156,6 +184,9 @@ export async function POST(request) {
   // (qualify_referral côté serveur de jeu → status 'qualified', reward_unlock_at
   // = now()+délai). Puis pay_referral crédite le parrain APRÈS le délai, via
   // adjust_balance(). Une ligne `flagged` ne se paie JAMAIS automatiquement.
+  // Attribution : le clic (donc la campagne) qui a produit cette inscription.
+  const click = await resolveClick(admin, request, code);
+
   const insErr = await insertReferral(
     admin,
     {
@@ -171,6 +202,8 @@ export async function POST(request) {
       flagged,
       flag_reason: flagReason,
       min_wager_required: FRAUD_CONFIG.minWager,
+      campaign: click?.campaign || null,
+      source: click?.source || null,
     }
   );
   if (insErr) {
@@ -179,6 +212,21 @@ export async function POST(request) {
       return json({ ok: true, alreadyApplied: true, referrer: referrer.username });
     }
     return json({ error: 'Erreur serveur.' }, 500);
+  }
+
+  // Boucler le tunnel : ce clic a produit ce compte. `.is('converted_user_id',
+  // null)` rend l'écriture idempotente — un clic ne compte jamais deux
+  // conversions. Best effort : la mesure ne casse jamais le parcours.
+  if (click?.id && !click.converted_user_id) {
+    await admin
+      .from('referral_clicks')
+      .update({ converted_user_id: user.id, converted_at: new Date().toISOString() })
+      .eq('id', click.id)
+      .is('converted_user_id', null)
+      .then(
+        () => {},
+        () => {}
+      );
   }
 
   return json({
@@ -201,9 +249,43 @@ export async function POST(request) {
   });
 }
 
+
 /* ----------------------------------------------------------------------- GET */
-// Stats de l'ambassadeur authentifié : clics / inscriptions / actifs / gains
-// + règles du programme + comptage des lignes signalées / verrouillées.
+// LE TABLEAU DE BORD AMBASSADEUR — tout est calculé ICI, côté serveur, avec la
+// clé service_role, à partir de l'identité prouvée par le jeton Bearer. Le
+// client n'envoie AUCUN identifiant et AUCUN montant : il ne fait qu'afficher.
+//
+// Le tunnel complet, dans l'ordre où l'argent le parcourt :
+//   clics  → inscriptions → joueurs (>= 1 mise réelle) → total misé → gains
+// et les gains eux-mêmes en trois états : EN ATTENTE / QUALIFIÉ / VERSÉ.
+//
+// Règle d'honnêteté absolue : un zéro reste un zéro. Rien n'est estimé, extrapolé
+// ni arrondi vers le haut. Le seul chiffre PROJETÉ (`pendingPotential`) est
+// explicitement séparé des gains réels et n'entre dans aucun total.
+
+// Somme des mises réelles par filleul. Découpé en lots : `in()` sur une liste
+// non bornée finit par dépasser la longueur d'URL de PostgREST.
+async function wageredByUsers(admin, ids) {
+  const totals = new Map();
+  if (!ids.length) return totals;
+  const CHUNK = 100;
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const slice = ids.slice(i, i + CHUNK);
+    const { data, error } = await admin
+      .from('bets')
+      .select('user_id, amount')
+      .in('user_id', slice)
+      .limit(20000);
+    if (error) continue;
+    for (const b of data || []) {
+      const amt = Number(b.amount) || 0;
+      if (amt <= 0) continue;
+      totals.set(b.user_id, (totals.get(b.user_id) || 0) + amt);
+    }
+  }
+  return totals;
+}
+
 export async function GET(request) {
   const admin = getSupabaseAdmin();
   if (!admin) return json({ error: 'Service de parrainage indisponible.' }, 503);
@@ -219,31 +301,107 @@ export async function GET(request) {
   if (meErr) return json({ error: 'Erreur serveur.' }, 500);
   if (!me) return json({ error: 'Profil introuvable.' }, 404);
 
-  // Inscriptions = filleuls liés à ce parrain. select('*') tolère l'absence des
-  // colonnes anti-fraude (DB pré-migration 0003).
+  // --- Inscriptions attribuées (select('*') tolère une base pré-migration) ---
   const { data: rows, error: rowsErr } = await admin
     .from('referrals')
     .select('*')
-    .eq('referrer_id', user.id);
+    .eq('referrer_id', user.id)
+    .order('created_at', { ascending: false });
   if (rowsErr) return json({ error: 'Erreur serveur.' }, 500);
-
   const referrals = rows || [];
-  const signups = referrals.length;
-  const active = referrals.filter((r) => r.status === 'qualified' || r.status === 'paid').length;
-  const pending = referrals.filter((r) => r.status === 'pending').length;
-  const flaggedCount = referrals.filter((r) => r.flagged).length;
-  // « Verrouillé » = qualifié mais encore dans la fenêtre de paiement différé.
-  const locked = referrals.filter(
-    (r) => r.status === 'qualified' && !isPayoutWindowElapsed(r.reward_unlock_at)
-  ).length;
-  // Gains = récompenses réellement payées. On n'additionne jamais un montant non
-  // débloqué (intégrité argent réel).
-  const earnings = referrals
-    .filter((r) => r.status === 'paid')
-    .reduce((sum, r) => sum + (Number(r.reward_amount) || 0), 0);
 
-  // Suivi des clics pas encore branché (voir /r/[code]) — 0 honnête.
-  const clicks = 0;
+  // --- Clics attribués (migration 0009). Absente → clicksTracked:false, 0 honnête ---
+  let clicks = 0;
+  let clicksConverted = 0;
+  let clicksTracked = true;
+  let campaigns = [];
+  try {
+    const { data: clickRows, count, error } = await admin
+      .from('referral_clicks')
+      .select('campaign, source, converted_user_id', { count: 'exact' })
+      .eq('referrer_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(2000);
+    if (error) throw error;
+    clicks = count ?? (clickRows || []).length;
+    const byCampaign = new Map();
+    for (const c of clickRows || []) {
+      if (c.converted_user_id) clicksConverted += 1;
+      const key = c.campaign || c.source || null;
+      if (!key) continue;
+      const cur = byCampaign.get(key) || { name: key, clicks: 0, signups: 0 };
+      cur.clicks += 1;
+      if (c.converted_user_id) cur.signups += 1;
+      byCampaign.set(key, cur);
+    }
+    campaigns = [...byCampaign.values()].sort((a, b) => b.clicks - a.clicks).slice(0, 8);
+  } catch {
+    clicksTracked = false;
+  }
+
+  // --- Mises réelles de chaque filleul → « devenu joueur » + total misé ---
+  const ids = [...new Set(referrals.map((r) => r.referred_id).filter(Boolean))];
+  const wagers = await wageredByUsers(admin, ids);
+
+  // Pseudos des filleuls (le parrain les voit déjà dans son profil).
+  const names = new Map();
+  if (ids.length) {
+    const { data: profs } = await admin.from('profiles').select('id, username').in('id', ids.slice(0, 500));
+    for (const p of profs || []) names.set(p.id, p.username);
+  }
+
+  // --- Le tunnel ---
+  const signups = referrals.length;
+  const players = ids.filter((id) => (wagers.get(id) || 0) > 0).length;
+  const totalWagered = [...wagers.values()].reduce((s, v) => s + v, 0);
+
+  // --- Les gains, en trois états. Un seul est de l'argent déjà à vous. ---
+  const pendingRows = referrals.filter((r) => r.status === 'pending');
+  const qualifiedRows = referrals.filter((r) => r.status === 'qualified');
+  const paidRows = referrals.filter((r) => r.status === 'paid');
+
+  const sumReward = (list) => list.reduce((s, r) => s + (Number(r.reward_amount) || 0), 0);
+  const qualifiedAmount = sumReward(qualifiedRows);
+  const paidAmount = sumReward(paidRows);
+
+  // Qualifié = acquis, mais le délai anti-fraude court encore pour une partie.
+  const payableNow = qualifiedRows.filter((r) => isPayoutWindowElapsed(r.reward_unlock_at));
+  const lockedRows = qualifiedRows.filter((r) => !isPayoutWindowElapsed(r.reward_unlock_at));
+  const nextUnlockAt =
+    lockedRows
+      .map((r) => r.reward_unlock_at)
+      .filter(Boolean)
+      .sort()[0] || null;
+
+  // PROJECTION, pas un gain : ce que les filleuls encore en attente RAPPORTERAIENT
+  // s'ils atteignaient tous la mise minimale. Jamais additionné aux gains réels.
+  const pendingPotential = pendingRows.filter((r) => !r.flagged).length * FRAUD_CONFIG.bonusAmount;
+
+  // --- Détail par filleul : où il en est, et donc où en est votre récompense ---
+  const filleuls = referrals.slice(0, 100).map((r) => {
+    const wagered = wagers.get(r.referred_id) || 0;
+    const required = Number(r.min_wager_required) || FRAUD_CONFIG.minWager;
+    const progress = wagerProgress(wagered);
+    return {
+      id: r.id,
+      name: names.get(r.referred_id) || `Joueur ${String(r.referred_id || '').slice(0, 6)}`,
+      status: r.status || 'pending',
+      // On expose le fait qu'une ligne est en vérification, jamais le motif :
+      // donner le motif, c'est donner la carte des garde-fous à un fraudeur.
+      underReview: !!r.flagged,
+      joinedAt: r.created_at || null,
+      wagered,
+      required,
+      remaining: Math.max(0, required - wagered),
+      ratio: required > 0 ? Math.min(1, wagered / required) : 1,
+      met: progress.met,
+      reward: Number(r.reward_amount) || 0,
+      qualifiedAt: r.qualified_at || null,
+      unlockAt: r.reward_unlock_at || null,
+      paidAt: r.paid_at || null,
+      payable: r.status === 'qualified' && isPayoutWindowElapsed(r.reward_unlock_at),
+    };
+  });
 
   const base = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
   const referralLink = me.referral_code ? `${base}/r/${me.referral_code}` : null;
@@ -255,19 +413,41 @@ export async function GET(request) {
       username: me.username,
       isAmbassador: !!me.is_ambassador,
       referralCode: me.referral_code,
+      // Chemin relatif : le client le préfixe de son propre origine quand
+      // NEXT_PUBLIC_SITE_URL n'est pas défini (dev, preview).
+      referralPath: me.referral_code ? `/r/${me.referral_code}` : null,
       referralLink,
     },
-    stats: {
+    // Le tunnel, dans l'ordre.
+    funnel: {
       clicks,
-      clicksTracked: false,
+      clicksTracked,
+      clicksConverted,
       signups,
-      active,
-      pending,
-      flagged: flaggedCount,
-      locked,
-      earnings,
-      earningsFormatted: formatFcfa(earnings),
+      players,
+      totalWagered,
+      totalWageredFormatted: formatFcfa(totalWagered),
+      // Taux honnêtes : null quand le dénominateur est zéro (on n'invente pas un 0 %).
+      clickToSignup: clicks > 0 ? signups / clicks : null,
+      signupToPlayer: signups > 0 ? players / signups : null,
     },
+    earnings: {
+      pendingCount: pendingRows.length,
+      pendingPotential,
+      pendingPotentialFormatted: formatFcfa(pendingPotential),
+      qualifiedCount: qualifiedRows.length,
+      qualifiedAmount,
+      qualifiedAmountFormatted: formatFcfa(qualifiedAmount),
+      payableNowCount: payableNow.length,
+      lockedCount: lockedRows.length,
+      nextUnlockAt,
+      paidCount: paidRows.length,
+      paidAmount,
+      paidAmountFormatted: formatFcfa(paidAmount),
+      underReviewCount: referrals.filter((r) => r.flagged).length,
+    },
+    campaigns,
+    filleuls,
     // Règles publiques du programme — sûres à afficher côté client.
     rules: {
       minWager: FRAUD_CONFIG.minWager,
@@ -276,6 +456,19 @@ export async function GET(request) {
       bonusFormatted: formatFcfa(FRAUD_CONFIG.bonusAmount),
       payoutDelayHours: Math.round(FRAUD_CONFIG.payoutDelayMs / 3.6e6),
       wagerRequired: wagerProgress(0).required,
+    },
+    // Rétro-compatibilité : l'ancienne forme `stats` reste servie tant qu'un
+    // appelant existant s'en sert.
+    stats: {
+      clicks,
+      clicksTracked,
+      signups,
+      active: qualifiedRows.length + paidRows.length,
+      pending: pendingRows.length,
+      flagged: referrals.filter((r) => r.flagged).length,
+      locked: lockedRows.length,
+      earnings: paidAmount,
+      earningsFormatted: formatFcfa(paidAmount),
     },
   });
 }

@@ -644,6 +644,25 @@ body::after {
 }
 .pp-header__balance small { font-size: 9px; letter-spacing: 0.16em; color: var(--pp-text-dim); }
 
+/* SIGNED-IN HEADER ON A PHONE.
+   `.pp-header__inner` is one flex row: brand mark + wordmark + balance +
+   "Sortir" + burger. Signed out it fits; signed in the balance joins and at
+   390px there is no room, so — with nothing allowed to shrink — the balance
+   rendered ON TOP of the PILLARPAYOUT wordmark. Verified on the live signed-in
+   profile at 390.
+   Same resolution the /play top bar already uses: drop the wordmark (the gold
+   mark still carries the brand and still links home), let the row shrink, and
+   keep the money on one line. Nothing is lost — the wordmark is decorative at
+   this width, the balance is not. */
+@media (max-width: 640px) {
+  .pp-header__inner { gap: var(--pp-s3); }
+  .pp-brand__name { display: none; }
+  .pp-brand { flex: 0 0 auto; }
+  .pp-header__balance { flex: 0 1 auto; min-width: 0; }
+  .pp-header__balance b { white-space: nowrap; font-size: 14px; }
+  .pp-header__balance small { white-space: nowrap; }
+}
+
 /* Mobile menu (Header owns the toggle logic) */
 .pp-burger {
   display: none;

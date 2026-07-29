@@ -109,16 +109,27 @@ export async function POST(req) {
 
   // --- Grow the pool by the collected entry fee --------------------------
   // Best-effort accounting; the enrolment above is the source of truth.
+  //
+  // The pool is INCREMENTED, never recomputed as fees × rate. An admin seeds
+  // total_prize_pool with the guaranteed cagnotte he puts up himself; the old
+  // recompute silently erased that seed on the first paid entry, so a tournament
+  // advertised at "50 000 FCFA garantis" would drop to the value of one entry
+  // fee the moment someone joined. Incrementing keeps the invariant
+  //   total_prize_pool = garanti + total_entry_fees × prize_pool_rate.
   if (entryFee > 0) {
     const rate = Number(t.prize_pool_rate);
+    const share = Number.isFinite(rate) && rate > 0 ? rate : 1;
     const { data: cur } = await admin
       .from('tournaments')
-      .select('total_entry_fees')
+      .select('total_entry_fees,total_prize_pool')
       .eq('id', t.id)
       .maybeSingle();
     const fees = Number(cur?.total_entry_fees || 0) + entryFee;
-    const pool = Number.isFinite(rate) && rate > 0 ? fees * rate : fees;
-    await admin.from('tournaments').update({ total_entry_fees: fees, total_prize_pool: pool }).eq('id', t.id);
+    const pool = Number(cur?.total_prize_pool || 0) + entryFee * share;
+    await admin
+      .from('tournaments')
+      .update({ total_entry_fees: fees, total_prize_pool: Math.round(pool * 100) / 100 })
+      .eq('id', t.id);
   }
 
   return NextResponse.json({ ok: true, tournamentId: t.id, newBalance });

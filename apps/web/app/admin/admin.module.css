@@ -625,3 +625,69 @@
   font-family: var(--pp-font-mono);
   letter-spacing: 0.04em;
 }
+
+/* ---- Acquisition: spend-entry form -------------------------------------
+   Auto-fitting grid rather than a flex row: the five fields keep equal
+   widths and a shared baseline at every viewport, and on a phone they
+   stack one per line instead of wrapping into a ragged staircase. */
+.spendForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--pp-s3);
+  align-items: end;
+  padding-top: var(--pp-s2);
+}
+.spendSubmit {
+  align-self: end;
+  height: 46px;
+}
+@media (max-width: 560px) {
+  .spendForm {
+    grid-template-columns: 1fr;
+  }
+  .spendSubmit {
+    width: 100%;
+  }
+}
+
+/* ---- Events: tournament / community-goal creation forms -----------------
+   Same auto-fit idea as .spendForm, but these forms mix fields that carry a
+   hint with fields that don't, and labels that wrap to two lines with labels
+   that don't. Bottom-aligning them (the spend form's trick) staggered every
+   input by the height of its own hint. So: align to the TOP and reserve two
+   lines for every label — the inputs then share one baseline across the row,
+   whatever each field is carrying underneath. */
+.eventForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--pp-s4) var(--pp-s3);
+  align-items: start;
+  padding-top: var(--pp-s2);
+}
+.eventForm :global(.pp-label) {
+  display: block;
+  min-height: 2.5em;
+}
+.eventForm :global(.pp-hint) {
+  line-height: 1.35;
+}
+/* The action gets its own full-width row so it never sits mid-grid next to a
+   half-filled description field. */
+.eventSubmit {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-width: 200px;
+  height: 46px;
+}
+@media (max-width: 560px) {
+  .eventForm {
+    grid-template-columns: 1fr;
+  }
+  .eventForm :global(.pp-label) {
+    min-height: 0;
+  }
+  .eventSubmit {
+    justify-self: stretch;
+    width: 100%;
+  }
+}

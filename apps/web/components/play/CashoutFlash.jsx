@@ -9,27 +9,49 @@
 // DOMAIN, so a screenshot a player sends to a group chat is an advert we did
 // not pay for.
 //
-//   <CashoutFlash win={{ multiplier, payout, money }} onDone={...} />
+//   <CashoutFlash win={{ multiplier, payout }} code="ab12cd" onDone={...} />
 //
 // `win` is a one-shot: pass a new object to fire, null to stay dormant. Dormant
 // costs nothing — the component renders null and registers no timers.
 // Mint (--pp-win) is the reserved win colour; gold stays the brand light.
 // Honours prefers-reduced-motion (no burst, no scale — the frame still shows,
 // because a player who disabled motion still deserves the moment).
+//
+// THE SHARE ACTION. A screenshot only travels if the player is already the kind
+// of person who screenshots. The button removes that filter: one tap opens the
+// Android share sheet with the message pre-written and the player's /r/<code>
+// link inside, so a win forwarded to a group chat arrives ATTRIBUTED — the
+// click lands in referral_clicks, not in the void a `?ref=` would leave.
+//
+// Two consequences on the frame itself, both deliberate:
+//   • the hold is longer when the button is there (2.8s is not enough time to
+//     see a number, feel it, and aim a thumb), and ANY touch on the actions row
+//     freezes the frame outright — a still frame is also a better screenshot;
+//   • the button sits BELOW the brand line, outside the block that travels, so
+//     the advert (multiplier · payout · logo · domain) is never crowded by UI.
 // ============================================================================
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from '@/components/ui';
+import { track } from '@/lib/analytics';
+import { buildWinShare, canNativeShare, shareOrCopy } from '@/lib/share';
 import styles from './CashoutFlash.module.css';
 
-const HOLD_MS = 2800;
+// Was 2800ms when the frame was a pure flash. With a share button it is a
+// TARGET, not just a flash, and it has to outlive the reflex "did I just win?"
+// pause before a thumb can find the pill.
+const HOLD_MS = 5200;
 
-export default function CashoutFlash({ win, onDone }) {
+export default function CashoutFlash({ win, code, demo = false, onDone }) {
   const [shown, setShown] = useState(null);
+  const [held, setHeld] = useState(false); // the player reached for it → stop the clock
   const timer = useRef(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (!win) return undefined;
     setShown(win);
+    setHeld(false);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setShown(null);
@@ -38,13 +60,40 @@ export default function CashoutFlash({ win, onDone }) {
     return () => clearTimeout(timer.current);
   }, [win, onDone]);
 
-  if (!shown) return null;
-
-  const dismiss = () => {
+  const dismiss = useCallback(() => {
     clearTimeout(timer.current);
     setShown(null);
     onDone?.();
-  };
+  }, [onDone]);
+
+  // Freeze the frame the moment the player engages with the actions row: the
+  // share sheet is a separate window, and a frame that vanished behind it would
+  // dump the player back on a plain board with no idea what just happened.
+  const hold = useCallback(() => {
+    clearTimeout(timer.current);
+    setHeld(true);
+  }, []);
+
+  const onShare = useCallback(
+    async (e) => {
+      e.stopPropagation(); // the card itself dismisses — the button must not
+      hold();
+      const payload = buildWinShare({
+        multiplier: shown?.multiplier,
+        payout: shown?.payout,
+        code,
+        demo,
+      });
+      track('share_win_click', { demo, has_code: Boolean(code), native: canNativeShare() });
+      const result = await shareOrCopy(payload, { where: 'cashout_flash' });
+      if (result === 'copied') toast.success('Message et lien copiés — collez-les sur WhatsApp.');
+      else if (result === 'failed') toast.error('Partage impossible sur cet appareil.');
+      if (result === 'shared') dismiss();
+    },
+    [shown, code, demo, hold, dismiss, toast]
+  );
+
+  if (!shown) return null;
 
   return (
     // Not a dialog: it must never steal focus mid-round or trap a player who is
@@ -52,7 +101,7 @@ export default function CashoutFlash({ win, onDone }) {
     <div className={styles.wrap} onClick={dismiss} role="status" aria-live="polite">
       <span className={styles.burst} aria-hidden="true" />
       <div className={styles.card}>
-        <span className={styles.label}>ENCAISSÉ</span>
+        <span className={styles.label}>ENCAISSÉ{demo ? ' · DÉMO' : ''}</span>
         <strong className={styles.mult}>{shown.multiplier}</strong>
         <span className={styles.payout}>+{shown.payout}</span>
 
@@ -63,6 +112,31 @@ export default function CashoutFlash({ win, onDone }) {
           <b>PILLARPAYOUT</b>
           <i>pillarpayout.com</i>
         </span>
+      </div>
+
+      {/* Outside .card on purpose — see the header note: the advert stays clean. */}
+      <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          className={styles.shareBtn}
+          onClick={onShare}
+          onPointerDown={hold}
+          onFocus={hold}
+        >
+          <span className={styles.shareIcon} aria-hidden="true">
+            {/* the universal share glyph — no wordmark of a third party on our frame */}
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+            </svg>
+          </span>
+          Partager ce gain
+        </button>
+        <button type="button" className={styles.dismissBtn} onClick={dismiss}>
+          {held ? 'Fermer' : 'Continuer'}
+        </button>
       </div>
     </div>
   );

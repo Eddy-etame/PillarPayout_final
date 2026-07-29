@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { getSupabase } from '@/lib/supabase/client';
 import { Button, Badge, Tabs, Spinner, useToast } from '@/components/ui';
 import { formatFCFA, formatNumber, formatMultiplier } from '@/lib/format';
+import { buildInviteShare, shareOrCopy } from '@/lib/share';
 import { Reveal, CountUp, ScrollProgress } from '@/components/motion/Reveal';
 import ResponsibleGaming from './ResponsibleGaming';
 import styles from './profile.module.css';
@@ -158,7 +159,17 @@ export default function ProfilePage() {
   );
 
   const code = profile?.referral_code || '';
-  const shareUrl = origin && code ? `${origin}/?ref=${code}` : '';
+  // /r/<code> — la route qui COMPTE le clic avant de rediriger (migration 0009).
+  // L'ancien `/?ref=` n'était mesurable par personne : un lien partagé ne laissait
+  // aucune trace tant qu'il ne produisait pas une inscription.
+  //
+  // Le texte et le lien viennent de lib/share, pas d'ici : la même phrase et le
+  // même format d'URL partent du profil, de la barre de /play et du cadre de
+  // gain. Un deuxième message écrit à la main finirait par diverger — et c'est
+  // ce message qui EST la publicité.
+  const shareData = useMemo(() => (origin && code ? buildInviteShare({ code }) : null), [origin, code]);
+  const shareUrl = shareData?.url || '';
+  const waHref = shareData?.waHref || '';
 
   const copy = async (text, msg) => {
     if (!text) return;
@@ -170,20 +181,10 @@ export default function ProfilePage() {
     }
   };
   const share = async () => {
-    if (!shareUrl) return;
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: 'PillarPayout',
-          text: 'Rejoins-moi sur PillarPayout — le crash équitable et vérifiable.',
-          url: shareUrl,
-        });
-      } catch {
-        /* user cancelled */
-      }
-    } else {
-      copy(shareUrl, 'Lien de parrainage copié !');
-    }
+    if (!shareData) return;
+    const result = await shareOrCopy(shareData, { where: 'profile' });
+    if (result === 'copied') toast.success('Message et lien copiés — collez-les sur WhatsApp.');
+    else if (result === 'failed') toast.error('Partage impossible');
   };
 
   // --- Gated states -------------------------------------------------------
@@ -352,14 +353,32 @@ export default function ProfilePage() {
                 </button>
               </div>
               <div className={styles.refActions}>
-                <Button variant="gold" onClick={share} disabled={!shareUrl}>
-                  Partager le lien
-                </Button>
+                {/* WhatsApp d'abord : c'est le canal réel du marché camerounais.
+                    Le message part déjà écrit, le lien compte le clic. */}
+                <a
+                  className="pp-btn pp-btn--gold"
+                  href={waHref || undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={!waHref}
+                >
+                  Partager sur WhatsApp
+                </a>
                 <Button variant="ghost" onClick={() => copy(shareUrl, 'Lien de parrainage copié !')} disabled={!shareUrl}>
                   Copier le lien
                 </Button>
+                {typeof navigator !== 'undefined' && navigator.share && (
+                  <Button variant="ghost" onClick={share} disabled={!shareUrl}>
+                    Autres applis
+                  </Button>
+                )}
               </div>
               {shareUrl && <p className={styles.shareUrl}>{shareUrl}</p>}
+              <Link href="/profile/ambassador" className={styles.refMore}>
+                {profile?.is_ambassador
+                  ? 'Tableau de bord ambassadeur — clics, filleuls, gains →'
+                  : 'Voir mes chiffres de parrainage en détail →'}
+              </Link>
             </div>
 
             <div className={styles.refRight}>
