@@ -213,15 +213,30 @@ function Tower({ rt, tier }) {
         p.vrz = (Math.random() - 0.5) * 10;
       }
     }
+    const im = instRef.current;
     if (!collapsing && collapseInit.current) {
-      // reset back to a pristine tower on the next betting phase
+      // Rebuild a pristine tower for the next round. Zeroing the physics alone is
+      // NOT enough: since the instancing pass, a standing tower never rewrites its
+      // matrices (that is the whole saving), so the buffer still held the last
+      // debris frame and the "settle" upload below re-sent the wreck. The pillar
+      // stayed in pieces from the first crash onward while the multiplier climbed
+      // over it. Re-seed the upright stack here — once per round, N matrices.
       collapseInit.current = false;
       for (const p of phys.current) {
         p.x = p.y = p.z = p.vx = p.vy = p.vz = p.rx = p.ry = p.rz = p.vrx = p.vry = p.vrz = 0;
       }
+      if (im) {
+        for (let i = 0; i < floors.arr.length; i++) {
+          const f = floors.arr[i];
+          _p.current.set(0, f.cy, 0);
+          _q.current.identity();
+          _s.current.set(f.hw * 2, f.slabH, f.depth);
+          im.setMatrixAt(i, _m.current.compose(_p.current, _q.current, _s.current));
+        }
+        im.instanceMatrix.needsUpdate = true;
+      }
     }
 
-    const im = instRef.current;
     if (!im) return;
     const emis = emissiveAttr;
 

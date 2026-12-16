@@ -178,10 +178,20 @@ export default function Play() {
   // itself invited the tap. Offer only what can actually be staked; if the
   // ceiling lands between rungs, keep the ceiling itself as the top chip so the
   // maximum is always one tap away.
+  //
+  // The server's ceiling is denominated in the ROOM's currency (FCFA). It only
+  // applies to a visitor whose display currency IS that currency: applied to a
+  // € visitor it turned "100 000 FCFA" into a "100 000 €" chip next to a 10 €
+  // demo balance. Any other currency keeps its own market ceiling.
   const quicks = useMemo(() => {
-    const ceiling = g.limits?.maxBet ?? loc.maxBet ?? Infinity;
+    const serverCeilingApplies = loc.currency === 'XAF' || loc.currency === 'XOF';
+    const serverCeiling = serverCeilingApplies ? g.limits?.maxBet : null;
+    const ceiling = serverCeiling ?? loc.maxBet ?? Infinity;
     const within = betPresets(loc).filter((v) => v <= ceiling);
-    if (Number.isFinite(ceiling) && !within.includes(ceiling)) within.push(ceiling);
+    // The "max is one tap away" chip is the server's REAL cap only — a market
+    // ceiling (1 000 €, 500 000 ₦) is a guard, not a stake anyone should be
+    // offered next to a 10 € demo balance.
+    if (Number.isFinite(serverCeiling) && !within.includes(serverCeiling)) within.push(serverCeiling);
     return within.sort((a, b) => a - b);
   }, [loc, g.limits?.maxBet]);
   const setAmt = useCallback((v) => {

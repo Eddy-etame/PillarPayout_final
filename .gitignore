@@ -100,3 +100,6 @@ seed.session.json
 *.tmp.mjs
 *.tmp.py
 shot_auth*
+
+# local working notes (never pushed)
+.research/
