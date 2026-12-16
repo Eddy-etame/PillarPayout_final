@@ -386,7 +386,11 @@
 .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .suffix { padding-right: 12px; font-family: var(--pp-font-mono); font-size: 11px; color: var(--pp-text-dim); }
 
-.quicks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.quicks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Three per row, and the last row STRETCHES to fill: the ladder's length moves
+   with the market and the bankroll (5, 6 or 7 chips), and a fixed 3-column grid
+   left one or two dead holes on every count that is not a multiple of three. */
+.quicks > .chip { flex: 1 0 calc((100% - 12px) / 3); }
 .chip {
   font-family: var(--pp-font-mono);
   font-size: 12px;
@@ -546,6 +550,8 @@
 }
 .mult span { font-size: 0.44em; opacity: 0.7; }
 .multRun { color: var(--pp-gold); text-shadow: 0 0 30px rgba(255, 176, 32, 0.5); }
+/* waiting for the round: gold at rest, switched instantly (no transition) */
+.multBet { color: var(--pp-gold); text-shadow: 0 0 30px rgba(255, 176, 32, 0.5); transition: none; }
 .multHigh { color: var(--pp-gold-hot); text-shadow: 0 0 44px rgba(255, 200, 60, 0.6); }
 .multHot { color: #fff; text-shadow: 0 0 26px rgba(255, 210, 90, 0.9), 0 0 64px rgba(255, 122, 24, 0.7); }
 .multCrashed { color: var(--pp-crash); text-shadow: 0 0 36px rgba(255, 59, 48, 0.6); }
@@ -641,7 +647,20 @@
 }
 .cbarTrack { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-bottom: 8px; }
 .cbarFill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--pp-gold-deep), var(--pp-gold-hot)); transition: width 0.1s linear; }
-.countdown span { font-family: var(--pp-font-mono); font-size: 11px; letter-spacing: 0.14em; color: var(--pp-text-muted); }
+.countdown span {
+  /* The line sits over the tower's lit base, so it carries its own backing —
+     otherwise "PROCHAIN TOUR DANS" dissolves into the window lights. */
+  display: inline-block;
+  font-family: var(--pp-font-mono); font-size: 11px; letter-spacing: 0.14em; color: var(--pp-text);
+  white-space: nowrap;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(6, 7, 11, 0.78);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+@media (max-width: 420px) { .countdown span { font-size: 10px; letter-spacing: 0.08em; padding: 4px 10px; } }
 .countdown b { color: var(--pp-gold); font-weight: 600; }
 
 /* structural-integrity gauge (right edge, vertical) */

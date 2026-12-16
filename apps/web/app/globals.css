@@ -409,7 +409,13 @@ body::after {
   background: var(--pp-panel);
   border: 1px solid var(--pp-line);
   border-radius: var(--pp-r-sm);
+  /* tabs no longer wrap, so a long bar on a 320px phone scrolls instead of
+     pushing the page wider than the screen */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.pp-tabs::-webkit-scrollbar { display: none; }
 .pp-tabs--full { display: flex; width: 100%; }
 .pp-tab {
   flex: 1;
@@ -422,6 +428,9 @@ body::after {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  /* French labels ("TERMINÉS · 0") broke onto two lines on 390px screens; only
+     /play had patched it locally. Fixed at the primitive, for every tab bar. */
+  white-space: nowrap;
   cursor: pointer;
   transition: color var(--pp-fast) ease, background var(--pp-fast) ease;
 }

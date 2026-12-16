@@ -372,9 +372,15 @@ export default function Play() {
   }, [loc.abVariant, loc.country, loc.defaultBetResolved, loc.currency]);
 
   const shown = g.phase === 'crashed' ? g.crashPoint : g.multiplier;
+  // Betting/idle get their own class with NO colour transition: after an instant
+  // bust (1.00x, ~1 round in 10) the 0.25s crash-red -> gold transition was seen
+  // holding red for ~3s into the betting window — a red "1.00x" over "PLACEZ
+  // VOTRE MISE" reads as "this round already lost". Red belongs to the crash only.
   const multClass =
     g.phase === 'crashed'
       ? styles.multCrashed
+      : g.phase === 'betting' || g.phase === 'idle'
+      ? styles.multBet
       : g.multiplier >= 10
       ? styles.multHot
       : g.multiplier >= 2

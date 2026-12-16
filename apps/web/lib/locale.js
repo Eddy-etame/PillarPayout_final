@@ -32,12 +32,12 @@ export const LOCALES = {
   BJ: { country: 'BJ', name: 'Bénin', currency: 'XOF', symbol: 'FCFA', locale: 'fr-BJ', minBet: 100, defaultBet: [250, 500], step: 100, maxBet: 500000 },
   GA: { country: 'GA', name: 'Gabon', currency: 'XAF', symbol: 'FCFA', locale: 'fr-GA', minBet: 100, defaultBet: [250, 500], step: 100, maxBet: 500000 },
 
-  // ---- Nigeria — Naira ----
-  NG: { country: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', locale: 'en-NG', minBet: 100, defaultBet: [200, 500], step: 50, maxBet: 500000 },
-  // ---- Ghana — Cedi ----
-  GH: { country: 'GH', name: 'Ghana', currency: 'GHS', symbol: 'GH₵', locale: 'en-GH', minBet: 2, defaultBet: [5, 10], step: 1, maxBet: 10000 },
-  // ---- Kenya — Shilling ----
-  KE: { country: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', locale: 'en-KE', minBet: 20, defaultBet: [50, 100], step: 10, maxBet: 200000 },
+  // ---- Anglophone Africa — FCFA too, for now (owner's rule, 2026-12-16:
+  // "in Africa, we'll use FCFA"). The room settles in FCFA; quoting ₦/GH₵/KSh
+  // promised a currency no wallet holds. Copy stays English via `locale`.
+  NG: { country: 'NG', name: 'Nigeria', currency: 'XAF', symbol: 'FCFA', locale: 'en-NG', minBet: 100, defaultBet: [250, 500], step: 100, maxBet: 500000 },
+  GH: { country: 'GH', name: 'Ghana', currency: 'XAF', symbol: 'FCFA', locale: 'en-GH', minBet: 100, defaultBet: [250, 500], step: 100, maxBet: 500000 },
+  KE: { country: 'KE', name: 'Kenya', currency: 'XAF', symbol: 'FCFA', locale: 'en-KE', minBet: 100, defaultBet: [250, 500], step: 100, maxBet: 500000 },
 
   // ---- Europe — EUR (real small stake ~0.20€) ----
   FR: { country: 'FR', name: 'France', currency: 'EUR', symbol: '€', locale: 'fr-FR', minBet: 0.2, defaultBet: [1, 2], step: 0.2, maxBet: 1000, decimals: 2 },
@@ -50,6 +50,31 @@ export const LOCALES = {
 };
 
 export const FALLBACK = LOCALES.CM;
+
+// ---- the currency rule: LOCATION decides (owner, 2026-12-16) ----------------
+//   Europe → euros. Africa → FCFA (for now). Elsewhere → the table above, else
+//   the home market. A country without its own row inherits its region's row
+//   instead of silently landing on Cameroon: a visitor from Germany used to be
+//   quoted in FCFA, one from Morocco too, by accident rather than by rule.
+const AFRICA = new Set(('DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW ' +
+  'KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG EH ZM ZW').split(' '));
+const EUROPE = new Set(('AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GG GI GR HR HU IE IM IS ' +
+  'IT JE LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS SE SI SK SM UA VA XK').split(' '));
+// Language of the copy, per country, when the region row is borrowed.
+const ANGLO = new Set('BW GM GH KE LS LR MW MU NA NG RW SC SL SO ZA SS SD TZ UG ZM ZW GB IE MT GG JE IM GI'.split(' '));
+const LUSO = new Set('AO CV GW MZ ST PT'.split(' '));
+
+/** The locale row for a country code, by the rule above. Null if unknown. */
+export function localeFor(cc) {
+  const c = String(cc || '').toUpperCase();
+  if (!c) return null;
+  if (LOCALES[c]) return LOCALES[c];
+  const FRANCO_EU = c === 'FR' || c === 'BE' || c === 'CH' || c === 'LU' || c === 'MC';
+  const lang = ANGLO.has(c) ? 'en' : LUSO.has(c) ? 'pt' : EUROPE.has(c) && !FRANCO_EU ? 'en' : 'fr';
+  if (AFRICA.has(c)) return { ...LOCALES.CM, country: c, name: c, locale: `${lang}-${c}` };
+  if (EUROPE.has(c)) return { ...LOCALES.FR, country: c, name: c, locale: `${lang}-${c}` };
+  return null;
+}
 
 // ---- money formatting ------------------------------------------------------
 const fmtCache = new Map();
@@ -157,7 +182,7 @@ export function getLocale() {
   if (_cached) return _cached;
   if (typeof navigator !== 'undefined') {
     const cc = countryFromLanguage(navigator.language || (navigator.languages && navigator.languages[0]));
-    if (cc && LOCALES[cc]) return withAb(LOCALES[cc]);
+    if (cc && localeFor(cc)) return withAb(localeFor(cc));
   }
   return withAb(FALLBACK);
 }
@@ -167,7 +192,7 @@ function countryFromLanguage(lang) {
   const parts = String(lang).split('-');
   if (parts[1]) {
     const cc = parts[1].toUpperCase();
-    if (LOCALES[cc]) return cc;
+    if (localeFor(cc)) return cc;
   }
   // Bare language (no region tag) is NOT a country signal, and guessing one
   // changes the CURRENCY the player sees. This used to map en -> NG, so any
@@ -207,7 +232,7 @@ export async function detectLocale({ timeoutMs = 2500 } = {}) {
       if (res.ok) {
         const data = await res.json();
         const cc = String(data.country || '').toUpperCase();
-        if (LOCALES[cc]) base = LOCALES[cc];
+        if (localeFor(cc)) base = localeFor(cc);
       }
     } catch {
       /* offline / blocked / timeout — keep the language guess */
