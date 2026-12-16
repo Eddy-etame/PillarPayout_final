@@ -69,6 +69,11 @@ const ERR_FR = {
   'too late': 'Trop tard',
   'below minimum': 'En dessous du minimum',
   'above maximum': 'Au-dessus du maximum',
+  // The room seated this socket as a spectator (no or expired session).
+  auth_required: 'Session expirée — reconnectez-vous pour miser.',
+  rate_limited: 'Trop rapide — réessayez dans une seconde.',
+  invalid_amount: 'Montant invalide',
+  wallet_unavailable: 'Solde momentanément indisponible — réessayez.',
 };
 const errFr = (e) => ERR_FR[String(e || '').toLowerCase()] || String(e || 'Erreur');
 

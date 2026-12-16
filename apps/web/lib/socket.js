@@ -1,5 +1,6 @@
 'use client';
 import { io } from 'socket.io-client';
+import { getSupabase } from '@/lib/supabase/client';
 
 let socket;
 
@@ -20,8 +21,40 @@ export function getSocket() {
     username = localStorage.getItem('pp_name') || 'Player' + userId.slice(2, 6).toUpperCase();
   }
 
-  const opts = { transports: ['websocket', 'polling'], path: '/socket.io', auth: { userId, username } };
+  // `auth` is a function so EVERY handshake (first connect and each reconnect)
+  // carries the member's current Supabase access token — the token rotates
+  // hourly and a stale one would be read as a spectator. No session → no token
+  // → the server seats a spectator: the rounds stream, money events are refused.
+  const auth = (cb) => {
+    const base = { userId, username };
+    const sb = getSupabase();
+    if (!sb) return cb(base);
+    sb.auth
+      .getSession()
+      .then(({ data }) => cb({ ...base, token: data?.session?.access_token || undefined }))
+      .catch(() => cb(base));
+  };
+
+  const opts = { transports: ['websocket', 'polling'], path: '/socket.io', auth };
   socket = url ? io(url, opts) : io(opts);
+
+  // Identity is settled at the handshake only. Signing in or out must therefore
+  // re-handshake, or a fresh member stays a spectator whose bets are refused.
+  const sb = getSupabase();
+  if (sb) {
+    let lastToken = null;
+    sb.auth.onAuthStateChange((event, session) => {
+      const token = session?.access_token || null;
+      const identityChanged =
+        (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') &&
+        Boolean(token) !== Boolean(lastToken);
+      lastToken = token;
+      if (identityChanged && socket.connected) {
+        socket.disconnect();
+        socket.connect();
+      }
+    });
+  }
   return socket;
 }
 

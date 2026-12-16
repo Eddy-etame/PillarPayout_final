@@ -124,7 +124,8 @@ export function attachGameServer(io) {
   // per-IP connection rate so a socket-churn flood can't spin up unbounded auth.
   io.use(async (socket, next) => {
     const origin = socket.handshake.headers?.origin;
-    if (!isOriginAllowed(origin)) return next(new Error('origin_not_allowed'));
+    const host = socket.handshake.headers?.host;
+    if (!isOriginAllowed(origin, host)) return next(new Error('origin_not_allowed'));
     const ip =
       socket.handshake.headers?.['x-forwarded-for']?.split(',')[0]?.trim() ||
       socket.handshake.address ||
@@ -134,11 +135,24 @@ export function attachGameServer(io) {
   });
 
   // Identify the user from their Supabase JWT (prod) or a guest id (local demo).
+  //
+  // No token (a visitor, or a member whose token expired) is a SPECTATOR, not a
+  // refusal. The room is public: the homepage tower and the guest demo wallet
+  // both ride the live rounds, so refusing the socket blanked the whole site to
+  // "salle hors ligne" for everyone not signed in. A spectator gets a random id
+  // in its own `spectator:` keyspace, never joins a `user:` room, never loads a
+  // wallet, and every money/chat event is refused below — it can watch the
+  // rounds and nothing else.
   io.use(async (socket, next) => {
     if (admin) {
       const token = socket.handshake.auth?.token;
-      const user = await verifyAccessToken(admin, token);
-      if (!user) return next(new Error('unauthorized'));
+      const user = token ? await verifyAccessToken(admin, token) : null;
+      if (!user) {
+        socket.data.spectator = true;
+        socket.data.userId = 'spectator:' + crypto.randomBytes(6).toString('hex');
+        socket.data.username = 'spectateur';
+        return next();
+      }
       socket.data.userId = user.id;
       socket.data.username =
         user.user_metadata?.username || user.email?.split('@')[0] || `player_${user.id.slice(0, 8)}`;
@@ -165,15 +179,25 @@ export function attachGameServer(io) {
   });
 
   io.on('connection', (socket) => {
-    const { userId, username } = socket.data;
+    const { userId, username, spectator } = socket.data;
     socket.join('game');
-    socket.join(`user:${userId}`);
+    if (!spectator) socket.join(`user:${userId}`);
     broadcastStats();
+
+    // Every money or identity event goes through here first. A spectator has no
+    // account behind it, so the answer is a clean refusal the client can turn
+    // into "connectez-vous", never a wallet call on a made-up id.
+    const refuseSpectator = (cb) => {
+      if (!spectator) return false;
+      cb?.({ ok: false, error: 'auth_required' });
+      return true;
+    };
 
     socket.emit('hello', {
       userId,
       username,
-      balance: wallet.get(userId),
+      spectator: !!spectator,
+      balance: spectator ? null : wallet.get(userId),
       snapshot: engine.snapshot(),
       // Disclosed caps: bet range plus the liquidity/exposure protection so the
       // per-win multiplier ceiling and per-round payout cap are public, not hidden.
@@ -190,6 +214,7 @@ export function attachGameServer(io) {
     socket.on('disconnect', () => broadcastStats());
 
     socket.on('bet', async (payload, cb) => {
+      if (refuseSpectator(cb)) return;
       if (!(await allow('bet', userId))) return cb?.({ ok: false, error: 'rate_limited' });
       if (!isValidAmount(payload?.amount)) return cb?.({ ok: false, error: 'invalid_amount' });
       if (!isValidClientSeed(payload?.clientSeed)) return cb?.({ ok: false, error: 'invalid_client_seed' });
@@ -203,6 +228,7 @@ export function attachGameServer(io) {
     });
 
     socket.on('cashout', async (_p, cb) => {
+      if (refuseSpectator(cb)) return;
       if (!(await allow('cashout', userId))) return cb?.({ ok: false, error: 'rate_limited' });
       try {
         const r = engine.cashOut(userId);
@@ -214,6 +240,7 @@ export function attachGameServer(io) {
     });
 
     socket.on('balance', async (_p, cb) => {
+      if (refuseSpectator(cb)) return;
       if (!(await allow('balance', userId))) return cb?.({ ok: false, error: 'rate_limited' });
       try {
         cb?.({ ok: true, balance: await readBalance(userId) });
@@ -223,6 +250,7 @@ export function attachGameServer(io) {
     });
 
     socket.on('chat', async (payload) => {
+      if (spectator) return;
       if (!(await allow('chat', userId))) return;
       const text = escapeHtml(String(payload?.text || '').trim().slice(0, config.chatMaxLen));
       if (!text) return;

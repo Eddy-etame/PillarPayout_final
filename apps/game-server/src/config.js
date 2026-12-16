@@ -140,9 +140,28 @@ export const config = {
 // origin is permitted. Non-browser clients (native app, curl, health checks)
 // send no Origin header and are allowed — CORS only protects browsers. An empty
 // allowlist or an explicit '*' entry is the local-dev allow-all fallback.
-export function isOriginAllowed(origin) {
+//
+// SAME-ORIGIN IS ALWAYS ALLOWED. `host` is the Host header of the handshake —
+// the address the browser actually dialled. A page served by this very server
+// (Origin host === Host) is not a cross-site request, so the allowlist has
+// nothing to protect there. Without this, one stale CORS_ORIGIN in the Render
+// dashboard (a renamed service, a new domain) serves the page and then refuses
+// that same page's socket: the whole room reads "hors ligne" while the process
+// is healthy. A hostile page on another site still sends its own Origin, which
+// never matches our Host, and stays blocked.
+export function isOriginAllowed(origin, host) {
   const allow = config.corsAllowlist;
   if (allow.length === 0 || allow.includes('*')) return true;
   if (!origin) return true;
-  return allow.includes(origin);
+  if (allow.includes(origin)) return true;
+  return isSameOrigin(origin, host);
+}
+
+export function isSameOrigin(origin, host) {
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host.toLowerCase() === String(host).trim().toLowerCase();
+  } catch {
+    return false;
+  }
 }

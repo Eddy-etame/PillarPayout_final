@@ -65,3 +65,27 @@ test('isOriginAllowed pins to the allowlist, allows non-browser clients', () => 
     config.corsAllowlist = saved;
   }
 });
+
+// ── Same-origin survives a stale allowlist (the "salle hors ligne" outage) ────
+test('isOriginAllowed always admits the page served by this host', () => {
+  const saved = config.corsAllowlist;
+  try {
+    // A stale dashboard value that no longer names the live host.
+    config.corsAllowlist = ['https://pillarpayout.onrender.com'];
+    const host = 'pillarpayout-final.onrender.com';
+    assert.equal(isOriginAllowed('https://pillarpayout-final.onrender.com', host), true, 'own page connects');
+    assert.equal(isOriginAllowed('https://PillarPayout-Final.onrender.com', host), true, 'host compare is case-blind');
+    assert.equal(isOriginAllowed('https://evil.example', host), false, 'foreign page still blocked');
+    assert.equal(
+      isOriginAllowed('https://pillarpayout-final.onrender.com.evil.example', host),
+      false,
+      'suffix trick blocked'
+    );
+    assert.equal(isOriginAllowed('http://localhost:3000', 'localhost:3000'), true, 'port is part of the host');
+    assert.equal(isOriginAllowed('http://localhost:4000', 'localhost:3000'), false, 'other port blocked');
+    assert.equal(isOriginAllowed('not a url', host), false, 'junk origin blocked');
+    assert.equal(isOriginAllowed('https://evil.example', undefined), false, 'no Host = no same-origin pass');
+  } finally {
+    config.corsAllowlist = saved;
+  }
+});
