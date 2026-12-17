@@ -87,6 +87,11 @@ export function useGame() {
         lastResult: prev.myBet && !prev.myBet.cashedOut ? { type: 'loss', amount: prev.myBet.amount } : prev.lastResult,
         myBet: prev.myBet && !prev.myBet.cashedOut ? null : prev.myBet,
       }));
+    // The room's record arrived after it opened (a cold database answered late):
+    // the server sends the whole strip again, live rounds on top.
+    const onHistory = (d) => {
+      if (Array.isArray(d?.history)) patch({ history: d.history.slice(0, 40) });
+    };
     const onFeedBet = (d) =>
       patch((prev) => ({
         feed: [{ kind: 'bet', ...d }, ...prev.feed].slice(0, 30),
@@ -128,6 +133,7 @@ export function useGame() {
     s.on('round:running', onRunning);
     s.on('tick', onTick);
     s.on('round:crashed', onCrashed);
+    s.on('round:history', onHistory);
     s.on('feed:bet', onFeedBet);
     s.on('feed:cashout', onFeedCashout);
     s.on('chat', onChat);
@@ -145,6 +151,7 @@ export function useGame() {
       s.off('round:running', onRunning);
       s.off('tick', onTick);
       s.off('round:crashed', onCrashed);
+      s.off('round:history', onHistory);
       s.off('feed:bet', onFeedBet);
       s.off('feed:cashout', onFeedCashout);
       s.off('chat', onChat);

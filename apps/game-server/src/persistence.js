@@ -18,7 +18,7 @@
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function attachPersistence(engine, admin, { houseEdge } = {}) {
+export function attachPersistence(engine, admin, { houseEdge, onRecorded } = {}) {
   if (!admin) return () => {}; // demo mode: nothing to persist
 
   const pending = new Map(); // engineRoundId -> { bets: Map, outcomes: Map }
@@ -85,6 +85,14 @@ export function attachPersistence(engine, admin, { houseEdge } = {}) {
       return;
     }
     const dbRoundId = round.id;
+    // Tell the room which record this round became, so the number it shows
+    // stays the number a player can look up. A failing listener never costs
+    // the bets their audit rows.
+    try {
+      onRecorded?.(roundId, dbRoundId);
+    } catch (e) {
+      console.error(`[persist] round ${roundId} recorded as #${dbRoundId}, listener failed: ${e?.message || e}`);
+    }
 
     if (!b || b.bets.size === 0) return;
 

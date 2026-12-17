@@ -14,6 +14,18 @@ export function normalizeAutoCashout(v, maxWinMult = Infinity) {
   return round2(Math.min(n, maxWinMult));
 }
 
+// How many finished rounds the room keeps for its public strip.
+const HISTORY_MAX = 50;
+
+// Persisted rounds as the strip shows them: numeric ids, real crash points
+// (never below 1.00x), newest first. Junk rows are dropped, not displayed.
+function cleanHistory(history) {
+  return (Array.isArray(history) ? history : [])
+    .map((h) => ({ roundId: Number(h?.roundId), crashPoint: Number(h?.crashPoint) }))
+    .filter((h) => Number.isFinite(h.roundId) && Number.isFinite(h.crashPoint) && h.crashPoint >= 1)
+    .slice(0, HISTORY_MAX);
+}
+
 /** Multiplier as a function of elapsed time. Exponential (accelerating) growth. */
 export function multiplierAt(elapsedMs, growthRate = config.growthRate) {
   const t = Math.max(0, elapsedMs) / 1000;
@@ -92,13 +104,48 @@ export class RoundEngine extends EventEmitter {
    */
   restore({ history = [], lastRoundId = 0 } = {}) {
     if (this.phase !== 'idle' || this.roundId !== 0) return false;
-    const clean = history
-      .map((h) => ({ roundId: Number(h.roundId), crashPoint: Number(h.crashPoint) }))
-      .filter((h) => Number.isFinite(h.roundId) && Number.isFinite(h.crashPoint) && h.crashPoint >= 1)
-      .slice(0, 50);
-    this.history = clean;
+    this.history = cleanHistory(history);
     const last = Number(lastRoundId);
     if (Number.isFinite(last) && last > 0) this.roundId = Math.floor(last);
+    return true;
+  }
+
+  /**
+   * The same record, arriving after the room already opened (a cold database
+   * answered late). The rounds played since the restart stay on top; the
+   * persisted ones go underneath, oldest last, without duplicates. Display only.
+   *
+   * @param {{roundId:number, crashPoint:number}[]} history newest first
+   * @returns {boolean} true if the strip changed
+   */
+  backfill(history = []) {
+    const seen = new Set(this.history.map((h) => h.roundId));
+    const older = cleanHistory(history).filter((h) => !seen.has(h.roundId));
+    if (older.length === 0 || this.history.length >= HISTORY_MAX) return false;
+    this.history = [...this.history, ...older].slice(0, HISTORY_MAX);
+    return true;
+  }
+
+  /**
+   * The audit trail wrote round `roundId` as database row `recordedId`.
+   *
+   * The number on the tower is the record's number, so a player who quotes
+   * "tour #2711" to support, or looks it up, lands on that exact round. A
+   * restart whose restore came too late, a gap in the database sequence, or two
+   * instances overlapping during a deploy can make them drift; the next round
+   * picks the record's numbering back up. Forward only, and only during the
+   * pause between rounds: the round number is also the provably-fair nonce, so
+   * a round in progress is never renumbered.
+   *
+   * @returns {boolean} true if the counter moved
+   */
+  recordedAs(roundId, recordedId) {
+    const id = Math.floor(Number(recordedId));
+    if (!Number.isFinite(id) || id <= 0 || id === roundId) return false;
+    const entry = this.history.find((h) => h.roundId === roundId);
+    if (entry && !this.history.some((h) => h.roundId === id)) entry.roundId = id;
+    if (this.phase !== 'crashed' || this.roundId !== roundId || id < this.roundId) return false;
+    this.roundId = id;
     return true;
   }
 
@@ -191,7 +238,7 @@ export class RoundEngine extends EventEmitter {
       nonce: this.roundId,
     };
     this.history.unshift({ roundId: this.roundId, crashPoint: this.crashPoint });
-    this.history = this.history.slice(0, 50);
+    this.history = this.history.slice(0, HISTORY_MAX);
     this.emit('crashed', reveal);
     this._timer = setTimeout(() => this._enterBetting(), config.crashPauseMs);
   }

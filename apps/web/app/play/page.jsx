@@ -971,7 +971,8 @@ export default function Play() {
               onClick={() => setHowOpen(true)}
               aria-haspopup="dialog"
             >
-              <span aria-hidden="true">?</span> Comment jouer
+              <span className={styles.howIcon} aria-hidden="true">?</span>
+              <span className={styles.howLabel}>Comment jouer</span>
             </button>
           </div>
 
@@ -1063,18 +1064,22 @@ export default function Play() {
             </div>
           )}
 
-          <Button
-            variant={action.variant}
-            size="lg"
-            block
-            loading={action.loading || busy}
-            disabled={action.disabled}
-            onClick={onAction}
-            className={`${styles.action}${action.extra ? ` ${action.extra}` : ''}`}
-            data-coach="action"
-          >
-            {action.label}
-          </Button>
+          {/* The dock is what pins on a phone (see .actionDock); elsewhere it is
+              a plain wrapper and the button lays out exactly as before. */}
+          <div className={styles.actionDock}>
+            <Button
+              variant={action.variant}
+              size="lg"
+              block
+              loading={action.loading || busy}
+              disabled={action.disabled}
+              onClick={onAction}
+              className={`${styles.action}${action.extra ? ` ${action.extra}` : ''}`}
+              data-coach="action"
+            >
+              {action.label}
+            </Button>
+          </div>
 
           {lastResult && (
             <div className={`${styles.result} ${lastResult.type === 'win' ? styles.resultWin : styles.resultLoss}`}>

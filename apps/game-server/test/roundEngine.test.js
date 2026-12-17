@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { DemoWallet } from '../src/wallet.js';
 import { RoundEngine, multiplierAt, timeToReach } from '../src/roundEngine.js';
+import { getCrashPoint } from '@pillarpayout/engine';
 
 // Set up a round in "betting" without timers, so settlement is deterministic.
 // `opts` are forwarded to the engine (e.g. maxWinMult / maxRoundExposure caps).
@@ -245,6 +246,92 @@ test('restore() drops junk rows instead of showing them', () => {
   const e = new RoundEngine(new DemoWallet(1000));
   e.restore({ history: [{ roundId: 5, crashPoint: 0.5 }, { roundId: 'x', crashPoint: 2 }, { roundId: 4, crashPoint: 2.5 }], lastRoundId: 5 });
   assert.deepEqual(e.history, [{ roundId: 4, crashPoint: 2.5 }]);
+});
+
+// The record arrived after the room opened: it goes UNDER the live strip.
+test('backfill() slips persisted rounds under the live strip, never twice', () => {
+  const e = new RoundEngine(new DemoWallet(1000));
+  e.history = [{ roundId: 2, crashPoint: 1.4 }, { roundId: 1, crashPoint: 3 }];
+  const changed = e.backfill([
+    { roundId: 2706, crashPoint: 1.04 },
+    { roundId: 2705, crashPoint: '2.62' },
+    { roundId: 2, crashPoint: 9 },
+    { roundId: 'x', crashPoint: 2 },
+  ]);
+  assert.equal(changed, true);
+  assert.deepEqual(e.history, [
+    { roundId: 2, crashPoint: 1.4 },
+    { roundId: 1, crashPoint: 3 },
+    { roundId: 2706, crashPoint: 1.04 },
+    { roundId: 2705, crashPoint: 2.62 },
+  ]);
+  assert.equal(e.backfill([{ roundId: 2706, crashPoint: 1.04 }]), false, 'nothing new, nothing changes');
+});
+
+test('backfill() keeps the strip at 50 rounds', () => {
+  const e = new RoundEngine(new DemoWallet(1000));
+  e.history = Array.from({ length: 48 }, (_, i) => ({ roundId: 48 - i, crashPoint: 2 }));
+  e.backfill(Array.from({ length: 10 }, (_, i) => ({ roundId: 1000 - i, crashPoint: 1.5 })));
+  assert.equal(e.history.length, 50);
+  assert.deepEqual(e.history.slice(-2).map((h) => h.roundId), [1000, 999]);
+});
+
+// ── The number on the tower is the record's number ──────────────────────────
+test('recordedAs() in the pause after a round: the next round carries the record number', () => {
+  const e = new RoundEngine(new DemoWallet(1000));
+  e.roundId = 1;
+  e.phase = 'crashed';
+  e.history = [{ roundId: 1, crashPoint: 2.2 }];
+  assert.equal(e.recordedAs(1, 2710), true);
+  assert.deepEqual(e.history, [{ roundId: 2710, crashPoint: 2.2 }]);
+  e._enterBetting();
+  clearTimeout(e._timer);
+  assert.equal(e.roundId, 2711);
+});
+
+test('recordedAs() never renumbers a round in progress (its number is the fairness nonce)', () => {
+  const { e } = bettingEngine(1000);
+  e.roundId = 2; // round 2 is taking bets; round 1's record lands late
+  e.history = [{ roundId: 1, crashPoint: 1.3 }];
+  assert.equal(e.recordedAs(1, 2710), false);
+  assert.equal(e.roundId, 2);
+  assert.deepEqual(e.history, [{ roundId: 2710, crashPoint: 1.3 }], 'the finished round is still relabelled');
+});
+
+test('recordedAs() moves the counter forward only and ignores junk', () => {
+  const e = new RoundEngine(new DemoWallet(1000));
+  e.roundId = 2711;
+  e.phase = 'crashed';
+  e.history = [{ roundId: 2711, crashPoint: 1.1 }];
+  assert.equal(e.recordedAs(2711, 2709), false);
+  assert.equal(e.roundId, 2711, 'never backwards: the room never shows a number twice');
+  for (const junk of ['x', 0, -4, null, 2711]) assert.equal(e.recordedAs(2711, junk), false);
+  assert.equal(e.roundId, 2711);
+});
+
+test('a renumbered round still verifies: its nonce is the number shown', () => {
+  const e = new RoundEngine(new DemoWallet(1000));
+  e.roundId = 1;
+  e.phase = 'crashed';
+  e.recordedAs(1, 2710);
+  e._enterBetting();
+  clearTimeout(e._timer);
+  e._enterRunning();
+  clearInterval(e._tick);
+  let reveal;
+  e.on('crashed', (r) => { reveal = r; });
+  e._crash();
+  clearTimeout(e._timer);
+  assert.equal(reveal.roundId, 2711);
+  assert.equal(reveal.nonce, 2711);
+  const again = getCrashPoint({
+    serverSeed: reveal.serverSeed,
+    clientSeed: reveal.clientSeed,
+    nonce: reveal.nonce,
+    houseEdge: e.houseEdge,
+    maxMultiplier: e.maxMultiplier,
+  });
+  assert.equal(again, reveal.crashPoint);
 });
 
 // ── Server-side auto cash-out (the player's stop survives a sleeping phone) ──

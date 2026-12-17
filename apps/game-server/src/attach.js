@@ -88,7 +88,10 @@ export function attachGameServer(io) {
     : new DemoWallet(config.demoStartBalance);
 
   const engine = new RoundEngine(wallet);
-  attachPersistence(engine, admin, { houseEdge: config.houseEdge });
+  attachPersistence(engine, admin, {
+    houseEdge: config.houseEdge,
+    onRecorded: (roundId, recordedId) => engine.recordedAs(roundId, recordedId),
+  });
 
   const room = () => io.to('game');
   engine.on('betting', (d) => room().emit('round:betting', d));
@@ -276,31 +279,89 @@ export function attachGameServer(io) {
     });
   });
 
-  // Resume the public record (history strip + round counter) from the database
-  // before the first round, so a host that slept does not wake as an empty room.
-  // Bounded: a slow or unreachable database never holds the room hostage — after
-  // RESTORE_TIMEOUT_MS the game starts fresh, exactly as it did before.
+  // A host that slept must not wake as an empty room: resume the public record
+  // (history strip + round counter) from the database. Players already
+  // connected receive the strip again if it lands after the room opened.
   if (admin) {
-    loadRoundHistory(admin)
-      .then((rec) => {
-        if (rec && engine.restore(rec)) {
-          console.log(`[restore] ${rec.history.length} rounds, counter at #${rec.lastRoundId}`);
-        }
-      })
-      .catch((e) => console.error(`[restore] skipped: ${e?.message || e}`))
-      .finally(() => engine.start());
+    resumeRoom(engine, admin, { onBackfill: (history) => room().emit('round:history', { history }) }).catch((e) =>
+      console.error(`[restore] room open failed: ${e?.message || e}`)
+    );
   } else {
     engine.start();
   }
   return { engine, wallet, usingSupabase: !!admin };
 }
 
-const RESTORE_TIMEOUT_MS = 2500;
+// Measured 2026-12-17: the same query takes 0.3 s warm and 0.9 s cold on a
+// desktop, but a free Render instance (a tenth of a CPU, warming Next.js at the
+// same moment) ran past the old 2.5 s cut-off and woke as "TOUR #1", empty.
+// So the room waits a few seconds at most, then opens either way and lets the
+// record land late: the first answer is still used, and failures are retried.
+const BOOT_WAIT_MS = 6000;
+const QUERY_TIMEOUT_MS = 30000;
+const RETRY_DELAYS_MS = [15000, 60000, 180000];
+
+/**
+ * Opens the room with its persisted record. Waits up to `bootWaitMs` for the
+ * last rounds; if they come in time the first round continues the numbering
+ * (restore), otherwise the room opens fresh and the rounds are slipped under
+ * the live strip when they arrive (backfill), then pushed to `onBackfill`.
+ * Every query asks only for rounds that ended before this process started, so
+ * a round played here is never listed twice. engine.start() runs exactly once.
+ */
+export function resumeRoom(engine, admin, opts = {}) {
+  const {
+    bootWaitMs = BOOT_WAIT_MS,
+    timeoutMs = QUERY_TIMEOUT_MS,
+    retryDelaysMs = RETRY_DELAYS_MS,
+    onBackfill = () => {},
+    logger = console,
+  } = opts;
+  const before = new Date().toISOString();
+  let open = false;
+  const openRoom = () => {
+    if (open) return;
+    open = true;
+    clearTimeout(bootTimer);
+    engine.start();
+  };
+  const bootTimer = setTimeout(openRoom, bootWaitMs);
+
+  const use = (rec) => {
+    if (!rec) return; // nothing persisted yet: a genuinely new room
+    if (!open) {
+      if (engine.restore(rec)) logger.log(`[restore] ${rec.history.length} rounds, counter at #${rec.lastRoundId}`);
+      return;
+    }
+    if (engine.backfill(rec.history)) {
+      logger.log(`[restore] late: ${rec.history.length} earlier rounds slipped under the live strip`);
+      onBackfill(engine.history);
+    }
+  };
+
+  // Never rejects: a failure (in the query or in applying it) is logged and
+  // retried, because an unhandled rejection here would take the server down.
+  const ask = (attempt) =>
+    loadRoundHistory(admin, { before, timeoutMs })
+      .then(use)
+      .catch((e) => {
+        const delay = retryDelaysMs[attempt - 1];
+        logger.error(`[restore] attempt ${attempt} failed: ${e?.message || e}${delay != null ? `, retrying in ${delay / 1000}s` : ', giving up'}`);
+        if (delay == null) return;
+        const t = setTimeout(() => ask(attempt + 1), delay);
+        t.unref?.();
+      });
+
+  return ask(1).finally(openRoom);
+}
 
 // The last persisted rounds, newest first. `rounds` is written only at crash
 // time (after the reveal), so nothing here can leak a live round's outcome.
-export async function loadRoundHistory(admin, { limit = 50, timeoutMs = RESTORE_TIMEOUT_MS } = {}) {
-  const query = admin.from('rounds').select('id, crash_point').order('id', { ascending: false }).limit(limit);
+// `before` (ISO time) keeps only rounds that ended earlier.
+export async function loadRoundHistory(admin, { limit = 50, timeoutMs = QUERY_TIMEOUT_MS, before } = {}) {
+  let query = admin.from('rounds').select('id, crash_point');
+  if (before) query = query.lt('ended_at', before);
+  query = query.order('id', { ascending: false }).limit(limit);
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);

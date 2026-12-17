@@ -291,6 +291,8 @@
   align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+  /* The row measures itself: see the @container rule after .howBtn. */
+  container-type: inline-size;
 }
 /* The 320px console can hold "PLACEZ VOTRE MISE" + a chip on ONE line only if
    the title gives back some of its tracking. Two lines here shoved every
@@ -320,7 +322,7 @@
   color: var(--pp-text-dim);
   transition: color var(--pp-fast) ease, border-color var(--pp-fast) ease;
 }
-.howBtn span {
+.howIcon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -336,6 +338,42 @@
 .howBtn:hover { color: var(--pp-gold); border-color: rgba(255, 176, 32, 0.5); }
 }
 .howBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
+
+/* THE TITLE NEVER TOUCHES THE BUTTON. Title + gap + full pill take 276px; the
+   header is 266px on a 1024 tablet (300px console), where the two touched.
+   Measured on the header itself, not the screen: when it cannot hold both with
+   room to spare, the pill keeps only its "?", a round button of the same
+   height, and "Comment jouer" stays its name for screen readers. The phone pill
+   is wider, so the phone block carries its own threshold (search "303px").
+   (Two classes, so the later phone rule for .howBtn cannot undo it.) */
+@container (max-width: 279px) {
+  .panelHeadRow .howBtn { width: var(--pp-how-size, 32px); padding: 0; gap: 0; justify-content: center; }
+  .panelHeadRow .howIcon { border: 0; width: auto; height: auto; font-size: 14px; }
+  .panelHeadRow .howLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Browsers without container queries (older Android WebViews): the same rule on
+   the two screen ranges where the header is that narrow. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 340px), (min-width: 901px) and (max-width: 1080px) {
+    .panelHeadRow .howBtn { width: var(--pp-how-size, 32px); padding: 0; gap: 0; justify-content: center; }
+    .panelHeadRow .howIcon { border: 0; width: auto; height: auto; font-size: 14px; }
+    .panelHeadRow .howLabel {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
 
 /* The same affordance inside the in-game nav dropdown. */
 .navHelp {
@@ -731,7 +769,17 @@
 .gaugeVal { font-family: var(--pp-font-mono); font-size: 11px; color: var(--pp-text-muted); }
 
 /* history strip under the stage */
-.histbar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+/* The strip scrolls sideways at every width, so it fades out at its right edge
+   instead of slicing the last chip in half. */
+.histbar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
 .histbar::-webkit-scrollbar { display: none; }
 .hchip {
   flex: 0 0 auto;
@@ -1075,7 +1123,21 @@
   .panelHeadRow { margin-bottom: 11px; }
   .panelHeadRow .panelHead { letter-spacing: 0.16em; }
   /* thumb-sized like every other control on this screen */
-  .howBtn { min-height: 44px; padding: 4px 12px; font-size: 12px; }
+  .howBtn { min-height: 44px; padding: 4px 12px; font-size: 12px; --pp-how-size: 44px; }
+  /* Title + gap + this 135px pill take 294px: a 320 phone (272px header) ran
+     them into each other, a 340 phone (292px) had them touching. */
+  @container (max-width: 303px) {
+    .panelHeadRow .howBtn { width: var(--pp-how-size); padding: 0; gap: 0; justify-content: center; }
+    .panelHeadRow .howIcon { border: 0; width: auto; height: auto; font-size: 14px; }
+    .panelHeadRow .howLabel {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   .fieldLabel { font-size: 11.5px; margin: 11px 0 6px; }
   .chip { min-height: 44px; font-size: 13px; padding: 6px 4px; }
   .autoChip { min-width: 46px; min-height: 44px; font-size: 13px; }
@@ -1100,14 +1162,27 @@
      rather than waiting. An opaque base colour under the variant's own
      background fixes every phase at once (gold/mint paint their gradient over
      it) and the 0.5 disabled opacity becomes a colour dim instead. */
-  .action {
+  /* A PINNED BUTTON GETS ITS OWN DOCK. Floating 10px above the screen edge, the
+     button sat ON whatever scrolled beneath it: the ×2 / ½ row showed above it
+     and the "RETRAIT AUTO" label poked out at its rounded corner — two controls
+     colliding. What pins now is a strip of console the full panel width: solid
+     under the button, fading in over 12px above it, so the content scrolling
+     behind disappears into it. The panel runs #141311 → #100f0d top to bottom;
+     the dock sits on the midpoint, so where it rests it cannot be seen. */
+  .actionDock {
     position: sticky;
     /* `--pp-coach-inset` is published on :root by FirstRunCoach while the
        first-run coach is on screen (0 the rest of the time). The coach is a
-       bottom sheet and this button is sticky at the bottom — without the lift
+       bottom sheet and this dock is sticky at the bottom — without the lift
        the coach would sit on top of the one control the game exists for. */
-    bottom: calc(10px + var(--pp-coach-inset, 0px) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--pp-coach-inset, 0px) + env(safe-area-inset-bottom, 0px));
     z-index: 6;
+    margin: 2px -13px 0;
+    padding: 12px 13px 10px;
+    background: linear-gradient(180deg, rgba(18, 17, 16, 0) 0, #121110 12px);
+  }
+  .action {
+    margin-top: 0;
     background-color: var(--pp-panel);
     box-shadow: 0 10px 26px rgba(255, 122, 24, 0.32), 0 6px 30px rgba(6, 7, 12, 0.92);
   }
@@ -1124,8 +1199,6 @@
     margin-inline: -10px;
     padding-inline: 10px;
     scroll-snap-type: x proximity;
-    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
   }
   .hchip { padding: 9px 12px; scroll-snap-align: start; }
   /* Readout: keep the multiplier + status line inside the stage on narrow phones.
