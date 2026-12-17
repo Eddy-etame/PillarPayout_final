@@ -12,7 +12,8 @@
 // Self-contained: reads/writes its own localStorage, renders nothing once the
 // gate is cleared. Mount it and forget it.
 // ============================================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFocusTrap } from '@/components/ui/useFocusTrap';
 import { Button } from '@/components/ui';
 import { ageFromDob, isAdultDob, AGE_STORAGE } from '@/lib/validation';
 import styles from './AgeGate.module.css';
@@ -55,6 +56,10 @@ export default function AgeGate({ active = true, onCleared }) {
     };
   }, [open]);
 
+  // Keyboard focus stays on the gate while it is up (it is a modal dialog).
+  const cardRef = useRef(null);
+  useFocusTrap(cardRef, open);
+
   if (!open) return null;
 
   const confirm = (e) => {
@@ -88,6 +93,7 @@ export default function AgeGate({ active = true, onCleared }) {
   return (
     <div className={styles.overlay} role="presentation">
       <form
+        ref={cardRef}
         className={styles.card}
         role="dialog"
         aria-modal="true"

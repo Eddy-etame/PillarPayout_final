@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { getSupabase } from '@/lib/supabase/client';
 import { reportSignal } from '@/lib/fingerprint';
 import { track } from '@/lib/analytics';
+import { useAuthMethods } from '@/hooks/useAuthMethods';
 import { demoCopy, dialFor, authErrMsg } from '@/lib/demo';
 import { isAdultDob, AGE_STORAGE } from '@/lib/validation';
 import { buildWinShare, canNativeShare, shareOrCopy } from '@/lib/share';
@@ -52,6 +53,8 @@ const toE164 = (dial, national) =>
 export default function ConvertCta({ open, variant = 'win', amount = '', mult = '', loc, onClose, onConverted }) {
   const dc = demoCopy(loc);
   const toast = useToast();
+  const { phone: phoneAuth } = useAuthMethods();
+  const smsOff = phoneAuth === false;
 
   const [dial, setDial] = useState(() => dialFor(loc));
   const [phone, setPhone] = useState('');
@@ -180,8 +183,8 @@ export default function ConvertCta({ open, variant = 'win', amount = '', mult = 
 
         <div className={styles.signup}>
           <div className={styles.signupHead}>
-            <span className={styles.signupTitle}>{dc.signupTitle}</span>
-            <span className={styles.signupSub}>{dc.signupSub}</span>
+            <span className={styles.signupTitle}>{smsOff ? dc.signupTitleEmail : dc.signupTitle}</span>
+            <span className={styles.signupSub}>{smsOff ? dc.signupSubEmail : dc.signupSub}</span>
           </div>
 
           {error && (
@@ -195,7 +198,15 @@ export default function ConvertCta({ open, variant = 'win', amount = '', mult = 
             </div>
           )}
 
-          {!otpSent ? (
+          {smsOff ? (
+            // SMS sign-in is not switched on in Supabase: the phone form would
+            // only ever answer "bientôt disponible". Send the guest straight to
+            // the door that works; the phone form returns by itself once the
+            // SMS provider is enabled.
+            <Link href="/auth?mode=signup" className="pp-btn pp-btn--gold pp-btn--lg pp-btn--block" onClick={() => track('demo_cta_email_route', { variant })}>
+              {dc.emailSignup}
+            </Link>
+          ) : !otpSent ? (
             <form className={styles.form} onSubmit={sendOtp} noValidate>
               <div className={styles.phoneRow}>
                 <div className={styles.dialField}>
@@ -272,9 +283,11 @@ export default function ConvertCta({ open, variant = 'win', amount = '', mult = 
           )}
 
           <div className={styles.foot}>
-            <Link href="/auth?mode=signup" className={styles.moreLink}>
-              {dc.moreOptions}
-            </Link>
+            {!smsOff && (
+              <Link href="/auth?mode=signup" className={styles.moreLink}>
+                {dc.moreOptions}
+              </Link>
+            )}
             <button type="button" className={styles.ghostLink} onClick={onClose}>
               {dc.continueDemo}
             </button>

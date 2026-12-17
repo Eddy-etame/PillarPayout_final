@@ -7,7 +7,16 @@ import { Button, Input, Badge, useToast } from '@/components/ui';
 import { formatFCFA } from '@/lib/format';
 import styles from './support.module.css';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+// Each server answer gets its own honest sentence. The old form posted to
+// http://localhost:3001 — never reachable in production — and then told every
+// visitor to "check their connection".
+const SUPPORT_ERRORS = {
+  invalid_name: 'Indiquez votre nom (80 caractères maximum).',
+  invalid_email: 'Cette adresse e-mail ne semble pas valide.',
+  invalid_message: 'Votre message doit faire entre 5 et 4 000 caractères.',
+  rate_limited: 'Plusieurs messages viennent d’être envoyés depuis cette connexion. Réessayez dans quelques minutes.',
+  support_unavailable: 'Le formulaire de contact n’est pas encore ouvert. Réessayez un peu plus tard.',
+};
 
 const MIN_BET = 100;
 const MAX_BET = 100000;
@@ -191,6 +200,7 @@ export default function SupportClient() {
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState(null); // { type: 'ok' | 'err', text }
   const [loading, setLoading] = useState(false);
+  const [website, setWebsite] = useState(''); // honeypot — humans never see it
 
   const activeFaqs = useMemo(
     () => CATEGORIES.find((c) => c.value === cat)?.faqs ?? [],
@@ -202,13 +212,24 @@ export default function SupportClient() {
     if (loading) return;
     setLoading(true);
     setStatus(null);
+    let res;
     try {
-      const res = await fetch(`${API_URL}/support/contact`, {
+      res = await fetch('/api/support', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, message }),
+        body: JSON.stringify({ name, email, message, website }),
       });
-      if (!res.ok) throw new Error('request_failed');
+    } catch {
+      setStatus({ type: 'err', text: 'Connexion impossible — vérifiez votre réseau, puis réessayez.' });
+      toast.error('Échec de l’envoi');
+      setLoading(false);
+      return;
+    }
+    try {
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j?.error || 'support_unavailable');
+      }
       setStatus({
         type: 'ok',
         text: 'Message envoyé ! Notre équipe vous répondra très bientôt.',
@@ -217,11 +238,8 @@ export default function SupportClient() {
       setName('');
       setEmail('');
       setMessage('');
-    } catch {
-      setStatus({
-        type: 'err',
-        text: 'Échec de l’envoi. Vérifiez votre connexion et réessayez.',
-      });
+    } catch (err) {
+      setStatus({ type: 'err', text: SUPPORT_ERRORS[err?.message] || SUPPORT_ERRORS.support_unavailable });
       toast.error('Échec de l’envoi');
     } finally {
       setLoading(false);
@@ -316,6 +334,17 @@ export default function SupportClient() {
           </div>
 
           <form className={styles.form} onSubmit={submit}>
+            {/* honeypot: off-screen, out of the tab order, ignored by humans */}
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0, opacity: 0 }}
+            />
               <Input
                 label="Nom"
                 placeholder="Votre nom"

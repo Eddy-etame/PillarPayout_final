@@ -57,7 +57,7 @@
 }
 .headStatKey {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -94,15 +94,6 @@
 }
 
 /* The honest stand-in for the four-zero strip. */
-.statsNote {
-  border-block: 1px solid var(--pp-hair);
-  padding-block: var(--pp-s4);
-  margin-bottom: var(--pp-s6);
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--pp-text-muted);
-  max-width: 68ch;
-}
 
 /* --- Facts strip -------------------------------------------------------- */
 .stats {
@@ -133,7 +124,7 @@
 }
 .statKey {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -174,7 +165,9 @@
   cursor: pointer;
   transition: color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .filterBtn:hover { color: var(--pp-text); }
+}
 .filterBtn.on {
   color: var(--pp-text);
   background: rgba(236, 231, 221, 0.08);
@@ -196,7 +189,9 @@
   position: relative;
   transition: background var(--pp-med) ease;
 }
+@media (hover: hover) {
 .row:hover { background: rgba(236, 231, 221, 0.015); }
+}
 
 /* oversized ghost index */
 .rowIndex {
@@ -266,7 +261,7 @@
 .metaCell { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .metaKey {
   font-family: var(--pp-font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   font-style: normal;
@@ -311,7 +306,7 @@
 }
 .prizeLabel {
   font-family: var(--pp-font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -449,7 +444,9 @@
   border-bottom: 1px solid var(--pp-hair);
   transition: background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .lbRow:hover { background: rgba(236, 231, 221, 0.015); }
+}
 .lbRow.me {
   background: rgba(255, 176, 32, 0.05);
   box-shadow: inset 2px 0 0 var(--pp-gold);
@@ -476,7 +473,7 @@
 .lbName.me { color: var(--pp-gold-hot); }
 .youTag {
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   color: var(--pp-void);
   background: var(--pp-gold-grad);
@@ -488,7 +485,7 @@
 .lbFig { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .lbFigLabel {
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--pp-text-dim);

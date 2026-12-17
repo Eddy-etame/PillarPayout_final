@@ -5,6 +5,15 @@ import { config } from './config.js';
 
 const round2 = (x) => Math.floor(x * 100) / 100;
 
+// A player's auto cash-out target: a finite number, at least 1.01x, at most the
+// disclosed per-win ceiling, kept to 2 decimals. Anything else means "none".
+export function normalizeAutoCashout(v, maxWinMult = Infinity) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 1.01) return null;
+  return round2(Math.min(n, maxWinMult));
+}
+
 /** Multiplier as a function of elapsed time. Exponential (accelerating) growth. */
 export function multiplierAt(elapsedMs, growthRate = config.growthRate) {
   const t = Math.max(0, elapsedMs) / 1000;
@@ -68,6 +77,31 @@ export class RoundEngine extends EventEmitter {
     this._enterBetting();
   }
 
+  /**
+   * Resume the room's public record after a restart — BEFORE the first round.
+   *
+   * A sleeping host (Render's free tier spins down when idle) used to wake with
+   * an empty history and the counter back at "TOUR #1" while the database held
+   * thousands of verified rounds: the room looked brand new, or broken. This
+   * hands the engine the last persisted rounds so the strip and the counter
+   * carry on. It touches no seed, no bet, no outcome — display continuity only.
+   * Refused once rounds are running (it must never rewrite a live round).
+   *
+   * @param {{ history?: {roundId:number, crashPoint:number}[], lastRoundId?: number }} rec
+   * @returns {boolean} true if applied
+   */
+  restore({ history = [], lastRoundId = 0 } = {}) {
+    if (this.phase !== 'idle' || this.roundId !== 0) return false;
+    const clean = history
+      .map((h) => ({ roundId: Number(h.roundId), crashPoint: Number(h.crashPoint) }))
+      .filter((h) => Number.isFinite(h.roundId) && Number.isFinite(h.crashPoint) && h.crashPoint >= 1)
+      .slice(0, 50);
+    this.history = clean;
+    const last = Number(lastRoundId);
+    if (Number.isFinite(last) && last > 0) this.roundId = Math.floor(last);
+    return true;
+  }
+
   stop() {
     clearInterval(this._tick);
     clearTimeout(this._timer);
@@ -129,6 +163,11 @@ export class RoundEngine extends EventEmitter {
   _onTick() {
     const elapsed = Date.now() - this.startTime;
     const m = multiplierAt(elapsed);
+    // SERVER-SIDE AUTO CASH-OUT, settled BEFORE the crash check: a target the
+    // tower reached between the previous tick and the fall was reached before
+    // the fall, so it is paid. It used to live only in the browser — a phone
+    // that slept or a dropped socket silently lost the player's stop.
+    this._settleAutoCashouts(Math.min(m, this.crashPoint));
     if (m >= this.crashPoint) {
       this._crash();
       return;
@@ -157,7 +196,17 @@ export class RoundEngine extends EventEmitter {
     this._timer = setTimeout(() => this._enterBetting(), config.crashPauseMs);
   }
 
-  async placeBet(userId, amount, { username, clientSeed } = {}) {
+  _settleAutoCashouts(reached) {
+    for (const [userId, bet] of this.bets) {
+      if (bet.pending || bet.cashedOut || !bet.autoCashout) continue;
+      // Strictly below the crash point — same rule as a manual cash-out.
+      if (bet.autoCashout <= reached && bet.autoCashout < this.crashPoint) {
+        this._settle(userId, bet, bet.autoCashout, { auto: true });
+      }
+    }
+  }
+
+  async placeBet(userId, amount, { username, clientSeed, autoCashout } = {}) {
     if (this.phase !== 'betting') throw new Error('Betting is closed');
     if (this.bets.has(userId)) throw new Error('Already placed a bet this round');
     if (!(amount >= config.minBet && amount <= config.maxBet)) {
@@ -175,6 +224,7 @@ export class RoundEngine extends EventEmitter {
       amount,
       username: username || userId,
       clientSeed: seed,
+      autoCashout: normalizeAutoCashout(autoCashout, this.maxWinMult),
       cashedOut: false,
       pending: true,
     });
@@ -212,7 +262,13 @@ export class RoundEngine extends EventEmitter {
     const elapsed = Date.now() - this.startTime;
     const live = multiplierAt(elapsed);
     if (live >= this.crashPoint) throw new Error('Too late — tower already fell');
+    return this._settle(userId, bet, live);
+  }
 
+  // One settlement path for manual and automatic cash-outs: the per-win cap, the
+  // per-round exposure guard and the credit are applied in exactly one place,
+  // and `cashedOut` makes a second settlement of the same bet impossible.
+  _settle(userId, bet, live, { auto = false } = {}) {
     // Per-win multiplier ceiling (disclosed). By default equals the engine's
     // max crash multiplier, so this clamp is a no-op — `live` is already below
     // the crash point which is itself capped there. It only bites when an
@@ -241,6 +297,7 @@ export class RoundEngine extends EventEmitter {
       multiplier: mult,
       payout,
       capped,
+      auto,
       roundId: this.roundId,
     });
     return { multiplier: mult, payout, capped, balance: this.wallet.get(userId) };

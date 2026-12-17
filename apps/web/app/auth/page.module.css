@@ -168,10 +168,10 @@
 }
 .pwToggle {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 40px;
-  height: 40px;
+  right: 2px;
+  bottom: 2px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -182,8 +182,10 @@
   border-radius: var(--pp-r-xs);
   transition: color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .pwToggle:hover {
   color: var(--pp-gold-hot);
+}
 }
 
 /* OTP code field */
@@ -252,8 +254,10 @@
   color: var(--pp-gold);
   transition: color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .link:hover {
   color: var(--pp-gold-hot);
+}
 }
 
 /* Mode toggle footer + legal */
@@ -283,8 +287,10 @@
   letter-spacing: 0.02em;
   transition: color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .homeLink:hover {
   color: var(--pp-text-muted);
+}
 }
 
 /* ============================== RESPONSIVE ============================== */

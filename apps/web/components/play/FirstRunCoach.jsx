@@ -57,7 +57,9 @@ const STEPS = [
     pad: 10,
     eyebrow: 'La seule règle',
     title: 'ENCAISSEZ avant l’effondrement.',
-    body: 'À temps : vous gardez mise × multiplicateur. Une seconde de trop : la mise du tour est perdue.',
+    // The spotlit button follows the round (MISER / ENCAISSER / TROP TARD), so
+    // the step says so — it used to say "ENCAISSEZ" over a greyed "TROP TARD".
+    body: 'Ce bouton suit le tour : MISER quand les mises sont ouvertes, ENCAISSER pendant la montée. À temps, vous gardez mise × multiplicateur ; une seconde de trop, la mise du tour est perdue.',
   },
 ];
 

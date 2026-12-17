@@ -33,6 +33,7 @@ const initial = {
   connectedPlayers: 0,
   myBet: null, // { amount, cashedOut, multiplier }
   lastResult: null, // { type:'win'|'loss', amount, multiplier }
+  autoCash: null, // { multiplier, payout, capped, at } — last server-settled auto cash-out
 };
 
 export function useGame() {
@@ -101,6 +102,15 @@ export function useGame() {
         ),
       }));
     const onChat = (d) => patch((prev) => ({ chat: [...prev.chat, d].slice(-60) }));
+    // The SERVER settled this player's auto cash-out (it no longer depends on
+    // this tab being awake). Mirror a manual cash-out exactly.
+    const onAutoCash = (d) =>
+      patch((prev) => ({
+        balance: typeof d.balance === 'number' ? d.balance : prev.balance,
+        myBet: prev.myBet ? { ...prev.myBet, cashedOut: true, multiplier: d.multiplier } : prev.myBet,
+        lastResult: { type: 'win', amount: d.payout, multiplier: d.multiplier },
+        autoCash: { multiplier: d.multiplier, payout: d.payout, capped: !!d.capped, at: Date.now() },
+      }));
 
     // Belt and braces: some failure modes (a proxy that swallows the upgrade)
     // never fire connect_error, they just hang. Time-box the optimism.
@@ -121,6 +131,7 @@ export function useGame() {
     s.on('feed:bet', onFeedBet);
     s.on('feed:cashout', onFeedCashout);
     s.on('chat', onChat);
+    s.on('cashout:auto', onAutoCash);
     if (s.connected) onConnect();
 
     return () => {
@@ -137,6 +148,7 @@ export function useGame() {
       s.off('feed:bet', onFeedBet);
       s.off('feed:cashout', onFeedCashout);
       s.off('chat', onChat);
+      s.off('cashout:auto', onAutoCash);
     };
   }, []);
 
@@ -150,7 +162,9 @@ export function useGame() {
       new Promise((resolve) => {
         const s = socketRef.current;
         if (!s) return resolve({ ok: false, error: 'not connected' });
-        s.emit('bet', { amount, clientSeed: getClientSeed() }, (res) => {
+        // The auto target travels WITH the bet: the server settles it on its own
+        // tick, so a sleeping phone or a dropped socket no longer loses it.
+        s.emit('bet', { amount, clientSeed: getClientSeed(), autoCashout: autoCashout || undefined }, (res) => {
           if (res?.ok) {
             // Anti-abus : lie l'appareil au compte lors d'une vraie mise (1×/session).
             reportSignal('bet');

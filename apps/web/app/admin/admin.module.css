@@ -76,7 +76,7 @@
 }
 .metaStamp {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -138,7 +138,7 @@
 }
 .sectionTitle small {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -182,7 +182,7 @@
   align-items: center;
   gap: 8px;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -345,7 +345,7 @@
 }
 .ledgerHeroLbl {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -404,7 +404,7 @@
   text-align: left;
   padding: 13px 18px;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -425,8 +425,10 @@
 .table tbody tr {
   transition: background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .table tbody tr:hover {
   background: rgba(236, 231, 221, 0.022);
+}
 }
 .playerCell {
   display: inline-flex;
@@ -552,9 +554,11 @@
   font-family: var(--pp-font-mono);
   transition: all var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .tinyBtn:hover {
   color: var(--pp-text);
   border-color: rgba(236, 231, 221, 0.28);
+}
 }
 .tinyBtn.on {
   color: var(--pp-void);
@@ -735,14 +739,16 @@
 .rowFlag {
   background: rgba(255, 176, 32, 0.045);
 }
+@media (hover: hover) {
 .rowFlag:hover {
   background: rgba(255, 176, 32, 0.07);
+}
 }
 .flagTag {
   display: block;
   margin-top: 3px;
   font-family: var(--pp-font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--pp-gold);
@@ -752,7 +758,7 @@
 .opsNote {
   margin-top: 5px;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--pp-text-dim);
 }

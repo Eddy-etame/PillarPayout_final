@@ -417,8 +417,25 @@ export default function Play() {
     return res;
   }, [g, demo, isGuest, dc, toast, money]);
 
-  // auto-cashout
+  // A member's auto cash-out is settled by the SERVER on its own tick (see
+  // roundEngine._settleAutoCashouts) — the same payoff moment plays here when
+  // the confirmation lands, whether or not this tab was the one watching.
+  const autoCashAt = g.autoCash?.at;
   useEffect(() => {
+    if (!autoCashAt || isGuest || !g.autoCash) return;
+    play('cashout');
+    const mult = formatMultiplier(g.autoCash.multiplier);
+    winFlashRef.current = true;
+    setWinFlash({ multiplier: mult, payout: money(g.autoCash.payout), at: autoCashAt });
+    toast.success(`Retrait auto · +${money(g.autoCash.payout)} @ ${mult}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCashAt]);
+
+  // auto-cashout — GUESTS only. The demo wallet lives in this tab, so its stop
+  // must too. A member's target travels with the bet and the server settles it;
+  // firing a second, tab-side cash-out would only race it ("Déjà encaissé").
+  useEffect(() => {
+    if (!isGuest) return;
     if (g.phase !== 'running') {
       autoFired.current = false;
       return;
@@ -428,7 +445,7 @@ export default function Play() {
       autoFired.current = true;
       cashOutNow();
     }
-  }, [g.multiplier, g.phase, myBet, auto, cashOutNow]);
+  }, [g.multiplier, g.phase, myBet, auto, cashOutNow, isGuest]);
 
   const placeNow = useCallback(async () => {
     primeAudio(); // unlock audio inside the click gesture
@@ -1194,7 +1211,7 @@ export default function Play() {
                 <StatTile
                   label="Ce tour"
                   value={formatNumber(g.roundPlayers.length)}
-                  sub={g.roundPlayers.length > 0 ? 'joueurs engagés' : 'personne encore'}
+                  sub={g.roundPlayers.length > 1 ? 'joueurs engagés' : g.roundPlayers.length === 1 ? 'joueur engagé' : 'personne encore'}
                   tone="plain"
                 />
                 {/* A zero here is TRUE — the round really has no stake yet. Give

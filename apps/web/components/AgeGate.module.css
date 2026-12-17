@@ -102,7 +102,9 @@
   cursor: pointer;
   padding: 6px;
 }
+@media (hover: hover) {
 .leave:hover { color: var(--pp-text-muted, #b4afa4); }
+}
 
 /* Touch: 29px tall. This is the "I am under 18 — leave" control on a REGULATED
    product; a minor must never miss it because it is too small to hit. It is the

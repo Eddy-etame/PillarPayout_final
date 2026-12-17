@@ -96,7 +96,21 @@ export function attachGameServer(io) {
   engine.on('tick', (d) => room().emit('tick', d));
   engine.on('crashed', (d) => room().emit('round:crashed', d));
   engine.on('bet', (d) => room().emit('feed:bet', d));
-  engine.on('cashout', (d) => room().emit('feed:cashout', d));
+  engine.on('cashout', (d) => {
+    room().emit('feed:cashout', d);
+    // An automatic cash-out was settled by the server, not requested by the
+    // player's socket — tell that player directly, with the new balance.
+    if (d.auto) {
+      freshenBalance(d.userId, wallet.get(d.userId));
+      io.to(`user:${d.userId}`).emit('cashout:auto', {
+        multiplier: d.multiplier,
+        payout: d.payout,
+        capped: d.capped,
+        balance: wallet.get(d.userId),
+        roundId: d.roundId,
+      });
+    }
+  });
 
   const broadcastStats = () => room().emit('stats', { players: io.engine.clientsCount });
 
@@ -219,7 +233,11 @@ export function attachGameServer(io) {
       if (!isValidAmount(payload?.amount)) return cb?.({ ok: false, error: 'invalid_amount' });
       if (!isValidClientSeed(payload?.clientSeed)) return cb?.({ ok: false, error: 'invalid_client_seed' });
       try {
-        const r = await engine.placeBet(userId, Number(payload.amount), { username, clientSeed: payload?.clientSeed });
+        const r = await engine.placeBet(userId, Number(payload.amount), {
+          username,
+          clientSeed: payload?.clientSeed,
+          autoCashout: payload?.autoCashout,
+        });
         freshenBalance(userId, r?.balance); // debit changed the balance
         cb?.({ ok: true, ...r });
       } catch (e) {
@@ -258,6 +276,40 @@ export function attachGameServer(io) {
     });
   });
 
-  engine.start();
+  // Resume the public record (history strip + round counter) from the database
+  // before the first round, so a host that slept does not wake as an empty room.
+  // Bounded: a slow or unreachable database never holds the room hostage — after
+  // RESTORE_TIMEOUT_MS the game starts fresh, exactly as it did before.
+  if (admin) {
+    loadRoundHistory(admin)
+      .then((rec) => {
+        if (rec && engine.restore(rec)) {
+          console.log(`[restore] ${rec.history.length} rounds, counter at #${rec.lastRoundId}`);
+        }
+      })
+      .catch((e) => console.error(`[restore] skipped: ${e?.message || e}`))
+      .finally(() => engine.start());
+  } else {
+    engine.start();
+  }
   return { engine, wallet, usingSupabase: !!admin };
+}
+
+const RESTORE_TIMEOUT_MS = 2500;
+
+// The last persisted rounds, newest first. `rounds` is written only at crash
+// time (after the reveal), so nothing here can leak a live round's outcome.
+export async function loadRoundHistory(admin, { limit = 50, timeoutMs = RESTORE_TIMEOUT_MS } = {}) {
+  const query = admin.from('rounds').select('id, crash_point').order('id', { ascending: false }).limit(limit);
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+  });
+  const { data, error } = await Promise.race([query, timeout]).finally(() => clearTimeout(timer));
+  if (error) throw new Error(error.message);
+  if (!Array.isArray(data) || data.length === 0) return null;
+  return {
+    history: data.map((r) => ({ roundId: Number(r.id), crashPoint: Number(r.crash_point) })),
+    lastRoundId: Number(data[0].id),
+  };
 }

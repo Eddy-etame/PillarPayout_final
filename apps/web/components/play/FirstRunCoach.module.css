@@ -70,7 +70,7 @@
 }
 .eyebrow {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -100,7 +100,9 @@
   cursor: pointer;
   flex: 0 0 auto;
 }
+@media (hover: hover) {
 .x:hover { color: var(--pp-text); background: rgba(255, 255, 255, 0.05); }
+}
 .x:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 1px; }
 
 .title {
@@ -148,7 +150,9 @@
   border-radius: var(--pp-r-xs);
   flex: 0 0 auto;
 }
+@media (hover: hover) {
 .skip:hover { color: var(--pp-text); }
+}
 .skip:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 1px; }
 
 .next {
@@ -171,7 +175,9 @@
   letter-spacing: 0.02em;
   color: var(--pp-text-dim);
 }
+@media (hover: hover) {
 .more:hover { color: var(--pp-gold); }
+}
 .more:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 1px; }
 
 /* Narrow budget Androids (360px): the two controls must still sit on one row. */

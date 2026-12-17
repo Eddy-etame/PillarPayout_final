@@ -68,7 +68,9 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .menuBtn:hover { border-color: rgba(255, 176, 32, 0.5); color: var(--pp-gold); }
+}
 .menuBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
 .menuBtnOpen { border-color: rgba(255, 176, 32, 0.55); color: var(--pp-gold); background: rgba(255, 176, 32, 0.08); }
 
@@ -124,7 +126,9 @@
   color: var(--pp-text-muted);
   transition: color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .navLink:hover { color: var(--pp-text); background: rgba(255, 255, 255, 0.045); }
+}
 .navLinkActive { color: var(--pp-gold); background: rgba(255, 176, 32, 0.08); }
 .navLinkActive::before {
   content: '';
@@ -163,7 +167,9 @@
   cursor: pointer;
   transition: background var(--pp-fast) ease, color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .navShare:hover { background: rgba(255, 176, 32, 0.09); color: var(--pp-gold-hot, var(--pp-gold)); }
+}
 .navShare:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: -2px; }
 
 .topMid { display: inline-flex; align-items: center; gap: 10px; justify-self: center; }
@@ -192,7 +198,9 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .fairBtn:hover { border-color: rgba(255, 176, 32, 0.5); color: var(--pp-gold); }
+}
 .fairBtn span { color: var(--pp-text); }
 
 .muteBtn {
@@ -210,7 +218,9 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease, opacity var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .muteBtn:hover { border-color: rgba(255, 176, 32, 0.5); color: var(--pp-gold); }
+}
 .muteBtnOff { opacity: 0.62; }
 .muteBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
 
@@ -231,7 +241,9 @@
   flex: 0 0 auto;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .shareBtn:hover { border-color: rgba(255, 176, 32, 0.5); color: var(--pp-gold); }
+}
 .shareBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
 
 .conn { display: inline-flex; align-items: center; gap: 6px; }
@@ -241,7 +253,7 @@
 
 .balance { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
 .balance b { font-family: var(--pp-font-mono); font-weight: 600; font-size: 15px; color: var(--pp-gold); }
-.balance small { font-size: 9px; letter-spacing: 0.16em; color: var(--pp-text-dim); }
+.balance small { font-size: 11px; letter-spacing: 0.16em; color: var(--pp-text-dim); }
 
 /* ---- Board grid -------------------------------------------------------- */
 .board {
@@ -317,10 +329,12 @@
   border-radius: 50%;
   border: 1px solid currentColor;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
 }
+@media (hover: hover) {
 .howBtn:hover { color: var(--pp-gold); border-color: rgba(255, 176, 32, 0.5); }
+}
 .howBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
 
 /* The same affordance inside the in-game nav dropdown. */
@@ -365,7 +379,9 @@
   cursor: pointer;
   transition: background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .stepper button:hover:not(:disabled) { background: rgba(255, 176, 32, 0.08); }
+}
 .stepper button:disabled { color: var(--pp-text-dim); cursor: not-allowed; }
 .stepper input {
   flex: 1;
@@ -402,7 +418,9 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .chip:hover:not(:disabled) { border-color: var(--pp-gold); color: var(--pp-gold); }
+}
 .chipOn { border-color: var(--pp-gold); color: var(--pp-gold); background: rgba(255, 176, 32, 0.10); }
 .chip:disabled { opacity: 0.4; cursor: not-allowed; }
 .mod { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
@@ -434,7 +452,9 @@
   font-size: 12px;
   cursor: pointer;
 }
+@media (hover: hover) {
 .autoChip:hover:not(:disabled) { border-color: var(--pp-gold); color: var(--pp-gold); }
+}
 .autoChip:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .mybet {
@@ -448,7 +468,7 @@
   background: rgba(255, 176, 32, 0.06);
 }
 .mybetWon { border-color: rgba(37, 244, 192, 0.5); background: rgba(37, 244, 192, 0.07); }
-.mybet span { font-family: var(--pp-font-mono); font-size: 10px; letter-spacing: 0.18em; color: var(--pp-text-dim); }
+.mybet span { font-family: var(--pp-font-mono); font-size: 11px; letter-spacing: 0.18em; color: var(--pp-text-dim); }
 .mybet b { font-family: var(--pp-font-mono); font-size: 19px; color: var(--pp-text); }
 .mybet em { font-style: normal; font-family: var(--pp-font-mono); font-size: 13px; color: var(--pp-gold); }
 .mybetWon em { color: var(--pp-win); }
@@ -486,7 +506,9 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .recharge:hover { border-color: var(--pp-gold); color: var(--pp-gold); }
+}
 
 /* ---- Center: stage ----------------------------------------------------- */
 .stageCol { display: flex; flex-direction: column; min-height: 0; gap: 12px; }
@@ -627,6 +649,16 @@
   font-family: var(--pp-font-mono);
   font-size: 12px;
   letter-spacing: 0.2em;
+  /* The line sits on the tower's lit windows: at 10x the front is white-hot and
+     "ÇA MONTE — ENCAISSEZ AVANT LA CHUTE" vanished into it, and the crash line
+     drowned in red debris. Same backing as the countdown pill; the text inside
+     still blinks on its own. */
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(6, 7, 11, 0.72);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 .subBetting { color: var(--pp-gold); animation: pp-blink 1.1s ease-in-out infinite; }
 .subRunning { color: var(--pp-win); }
@@ -660,7 +692,7 @@
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
-@media (max-width: 420px) { .countdown span { font-size: 10px; letter-spacing: 0.08em; padding: 4px 10px; } }
+@media (max-width: 420px) { .countdown span { font-size: 11px; letter-spacing: 0.08em; padding: 4px 10px; } }
 .countdown b { color: var(--pp-gold); font-weight: 600; }
 
 /* structural-integrity gauge (right edge, vertical) */
@@ -680,7 +712,7 @@
   writing-mode: vertical-rl;
   text-orientation: mixed;
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -696,7 +728,7 @@
   overflow: hidden;
 }
 .gaugeFill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 999px; transition: height 0.2s ease, background 0.3s ease; }
-.gaugeVal { font-family: var(--pp-font-mono); font-size: 10px; color: var(--pp-text-muted); }
+.gaugeVal { font-family: var(--pp-font-mono); font-size: 11px; color: var(--pp-text-muted); }
 
 /* history strip under the stage */
 .histbar { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -807,7 +839,9 @@
   color: var(--pp-gold);
   cursor: pointer;
 }
+@media (hover: hover) {
 .linkRetry:hover { background: rgba(255, 176, 32, 0.12); }
+}
 @media (max-width: 640px) {
   .linkBanner { flex-wrap: wrap; margin: 0 10px 10px; }
   .linkBanner p { flex: 1 1 100%; order: 2; }
@@ -857,7 +891,7 @@
 }
 .stackHead > span {
   font-family: var(--pp-font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pp-text-muted);
@@ -877,7 +911,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -951,7 +985,7 @@
 /* ---- Fairness modal body ---------------------------------------------- */
 .fairRow { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--pp-line-soft); }
 .fairRow:last-child { border-bottom: none; }
-.fairKey { font-family: var(--pp-font-mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-text-dim); }
+.fairKey { font-family: var(--pp-font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pp-text-dim); }
 .fairVal { font-family: var(--pp-font-mono); font-size: 13px; color: var(--pp-text); word-break: break-all; }
 .fairValGold { color: var(--pp-gold); }
 .fairValDim { color: var(--pp-text-dim); }
@@ -974,6 +1008,24 @@
   .rail { order: 3; }
   .stage { min-height: 46vh; }
   .chat { min-height: 260px; }
+}
+
+/* Landscape tablets and small laptops (901–1080). Stacked, the stage became a
+   46vh letterbox (1000x353 at 1024x768) and MISER fell to y=835 — below the
+   fold, on a game played in a 6-second window. Two columns instead: the stage
+   keeps a near-square, monument-friendly frame and the bet panel sits beside
+   it, action in view; the rail (players, feed, chat) runs full width below. */
+@media (min-width: 901px) and (max-width: 1080px) {
+  .board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-areas: 'stage console' 'rail rail';
+    align-items: start;
+  }
+  .stageCol { grid-area: stage; }
+  .console { grid-area: console; }
+  .rail { grid-area: rail; }
+  .stage { min-height: min(calc(100dvh - 150px), 640px); }
 }
 
 /* Compact top bar (phones + portrait tablets): [menu · mark] ——— [fair · mute ·
@@ -1001,7 +1053,7 @@
   .fairBtn span { display: none; }
   .balance b { font-size: 14px; }
   /* the mode label under the balance was 9px */
-  .balance small { font-size: 10px; letter-spacing: 0.12em; }
+  .balance small { font-size: 11px; letter-spacing: 0.12em; }
 
   /* ---- top bar controls: all were 27–34px ---- */
   .menuBtn { width: 44px; height: 44px; flex: 0 0 auto; }
@@ -1080,7 +1132,7 @@
      The status copy was clipping at the right edge ("…AVANT LA CHUTE"). */
   .readout { padding-inline: 14px; }
   .mult { font-size: clamp(60px, 17vw, 108px); }
-  .sub { font-size: 10px; letter-spacing: 0.1em; line-height: 1.45; }
+  .sub { font-size: 11px; letter-spacing: 0.1em; line-height: 1.45; }
   /* Gauge is decorative — reclaim its width so the readout has full room. */
   .gauge { right: 8px; gap: 5px; }
   /* The shared social Tabs use flex:1 with the default min-width:auto, so the
@@ -1108,14 +1160,14 @@
 @media (max-width: 400px) {
   .topbar { gap: 6px; padding: 8px 10px; }
   .balance b { white-space: nowrap; }
-  .balance small { white-space: nowrap; font-size: 9.5px; letter-spacing: 0.08em; }
+  .balance small { white-space: nowrap; font-size: 11px; letter-spacing: 0.08em; }
 }
 
 /* ---- GUEST / DÉMO mode ------------------------------------------------- */
 /* DÉMO tag in the top bar — molten-gold, unmistakable, never implies real odds. */
 .demoTag {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.22em;
   color: #1a1206;
@@ -1130,7 +1182,7 @@
    real money. It was 9px — the smallest type on the screen. It stays a compact
    pill but is now legible at arm's length. */
 @media (max-width: 560px) {
-  .demoTag { font-size: 10.5px; letter-spacing: 0.16em; padding: 5px 8px 4px; }
+  .demoTag { font-size: 11px; letter-spacing: 0.16em; padding: 5px 8px 4px; }
 }
 
 /* Balance reads as demo credits — same slot, gold stays, label says DÉMO. */
@@ -1153,7 +1205,9 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, transform var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .lockedBar:hover { border-color: var(--pp-gold); transform: translateY(-1px); }
+}
 .lockedIcon { font-size: 15px; line-height: 1; filter: drop-shadow(0 0 6px rgba(255, 176, 32, 0.5)); }
 /* The amount owns line 1 on its own ("75 FCFA"), the qualifier owns line 2.
    The old copy put "75 FCFA de gains démo" in the <b>, which wrapped to two
@@ -1170,14 +1224,14 @@
 }
 .lockedText em {
   font-style: normal;
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--pp-text-dim);
   text-transform: uppercase;
 }
 .lockedCta {
   font-family: var(--pp-font-display);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #1a1206;
@@ -1200,11 +1254,13 @@ button.recharge {
   letter-spacing: 0.02em;
   background: linear-gradient(180deg, rgba(255, 176, 32, 0.12), rgba(255, 176, 32, 0.04));
 }
+@media (hover: hover) {
 button.recharge:hover { background: linear-gradient(180deg, rgba(255, 176, 32, 0.2), rgba(255, 176, 32, 0.06)); }
+}
 
 .virtualNote {
   margin: 8px 2px 0;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.4;
   color: var(--pp-text-dim);
   text-align: center;

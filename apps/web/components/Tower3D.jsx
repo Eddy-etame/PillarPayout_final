@@ -34,6 +34,9 @@ const GOLD_HOT = new THREE.Color('#ffe6a0');
 const WHITE_HOT = new THREE.Color('#fff6e0');
 const BRONZE = new THREE.Color('#2a1f14');
 const CRASH_RED = new THREE.Color('#ff2a20');
+// THE TABLE's dormant floors: cold blue-graphite (the brand's own base colour),
+// never black. Gold is energy; graphite is the stone waiting for it.
+const DORMANT = new THREE.Color('#5d72a3');
 const FLOOR_GAP = 0.16; // gap between stacked floors → horizontal banding
 
 // Scratch colour for composing a floor's per-instance diffuse tint. Module
@@ -286,8 +289,18 @@ function Tower({ rt, tier }) {
         } else {
           // dormant metal — faint pre-charge shimmer just above the front
           const near = Math.max(0, 1 - distToFront / 0.25);
-          _c.current.copy(GOLD);
-          intensity = 0.04 + near * 0.5 * (0.5 + 0.5 * Math.sin(S.t * 3 - f.h * 6));
+          if (S.hero) {
+            _c.current.copy(GOLD);
+            intensity = 0.04 + near * 0.5 * (0.5 + 0.5 * Math.sin(S.t * 3 - f.h * 6));
+          } else {
+            // THE TABLE. Most rounds end under 2x, so for most of every round
+            // most floors are dormant — and at 0.04 they were black on a black
+            // sky: the monument read as a lit stump with nothing above it.
+            // Dormant floors now hold a cold graphite glow, so the WHOLE pillar
+            // stands at all times and the gold front is seen climbing it.
+            _c.current.copy(DORMANT).lerp(GOLD, near * 0.65);
+            intensity = 0.13 + near * 0.55 * (0.5 + 0.5 * Math.sin(S.t * 3 - f.h * 6));
+          }
           im.setColorAt(i, BRONZE);
         }
       }
@@ -817,6 +830,27 @@ function useRenderActive(wrapRef, observeRef) {
   return active;
 }
 
+// Screen-space sky for the game table: near-black at the top, a faint
+// blue-graphite haze where the pillar's body stands, dark again at the plaza.
+// One 2x256 gradient, drawn as the background quad — zero per-frame cost.
+function makeHazeTexture() {
+  const c = document.createElement('canvas');
+  c.width = 2;
+  c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#040509');
+  g.addColorStop(0.38, '#0b0e16');
+  g.addColorStop(0.62, '#161b29');
+  g.addColorStop(0.8, '#0e1119');
+  g.addColorStop(1, '#07080c');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 2, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // ===========================================================================
 // Public component
 // ===========================================================================
@@ -1009,7 +1043,10 @@ export default function Tower3D({
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.05;
         s.fog = new THREE.FogExp2(new THREE.Color('#0a0b12'), 0.014);
-        s.background = new THREE.Color('#06070c');
+        // The table gets a haze band behind the pillar (screen-space, free) so
+        // its silhouette always separates from the sky; the landing hero keeps
+        // its approved flat night.
+        s.background = demo ? new THREE.Color('#06070c') : makeHazeTexture();
       }}
     >
       {scene}

@@ -68,7 +68,7 @@
 .bandHero { display: flex; flex-direction: column; gap: 8px; }
 .bandLabel {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -131,7 +131,7 @@
   }
   .bandStats { gap: var(--pp-s2); }
   .bandStats > div { padding-left: var(--pp-s3); }
-  .bandLabel { font-size: 10px; letter-spacing: 0.12em; }
+  .bandLabel { font-size: 11px; letter-spacing: 0.12em; }
   /* "Actualiser" was a 27px-tall text button */
   .refresh { min-height: 44px; padding: 6px 12px; font-size: 12.5px; }
   /* the hero glow is an inset:-18% decoration that hung 48px past the left
@@ -163,9 +163,13 @@
   border-radius: var(--pp-r-sm);
   transition: color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .refresh:hover { color: var(--pp-gold); }
+}
 .refresh svg { transition: transform var(--pp-med) var(--pp-ease); }
+@media (hover: hover) {
 .refresh:hover svg { transform: rotate(90deg); }
+}
 
 /* ---- goals shell ----------------------------------------------------- */
 .goals { display: flex; flex-direction: column; gap: var(--pp-s6); }
@@ -256,7 +260,7 @@
   margin-top: var(--pp-s1);
 }
 .featReward svg { color: var(--pp-gold); flex: none; }
-.featRewardLbl { letter-spacing: 0.04em; text-transform: uppercase; font-size: 10px; color: var(--pp-text-dim); }
+.featRewardLbl { letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; color: var(--pp-text-dim); }
 .featReward b { color: var(--pp-gold); font-weight: 600; }
 
 .featMeta {
@@ -367,7 +371,9 @@
   transition: background var(--pp-fast) ease, padding var(--pp-med) var(--pp-ease);
 }
 .ledger .row:last-child { border-bottom: 1px solid var(--pp-hair-soft); }
+@media (hover: hover) {
 .row:hover { background: rgba(236, 231, 221, 0.022); }
+}
 .row:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: -2px; border-radius: var(--pp-r-sm); }
 
 .rowIndex {
@@ -447,7 +453,9 @@
   color: var(--pp-text-dim);
   transition: transform var(--pp-med) var(--pp-ease), color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .row:hover .rowArrow { transform: translateX(4px); color: var(--pp-gold); }
+}
 
 @media (max-width: 620px) {
   .row { grid-template-columns: auto 1fr auto; gap: var(--pp-s3); padding: var(--pp-s4) 0; }

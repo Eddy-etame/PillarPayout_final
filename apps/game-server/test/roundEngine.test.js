@@ -217,3 +217,109 @@ test('crash point cannot be derived from the old server-predictable seed', async
   empty.roundId = 7;
   assert.notEqual(empty._lockClientSeed(), predictable);
 });
+
+// ── Restart continuity (a sleeping host must not wake as an empty room) ──────
+test('restore() resumes history and the round counter before the first round', () => {
+  const e = new RoundEngine(new DemoWallet(1000));
+  const ok = e.restore({
+    history: [{ roundId: 2493, crashPoint: 1 }, { roundId: 2492, crashPoint: '3.65' }],
+    lastRoundId: 2493,
+  });
+  assert.equal(ok, true);
+  assert.deepEqual(e.history, [{ roundId: 2493, crashPoint: 1 }, { roundId: 2492, crashPoint: 3.65 }]);
+  assert.equal(e.roundId, 2493);
+  e._enterBetting();
+  clearTimeout(e._timer);
+  assert.equal(e.roundId, 2494, 'the next round continues the persisted numbering');
+});
+
+test('restore() refuses once a round has started — it never rewrites a live room', () => {
+  const { e } = bettingEngine(1000);
+  const before = e.roundId;
+  assert.equal(e.restore({ history: [{ roundId: 9, crashPoint: 2 }], lastRoundId: 9 }), false);
+  assert.equal(e.roundId, before);
+  assert.deepEqual(e.history, []);
+});
+
+test('restore() drops junk rows instead of showing them', () => {
+  const e = new RoundEngine(new DemoWallet(1000));
+  e.restore({ history: [{ roundId: 5, crashPoint: 0.5 }, { roundId: 'x', crashPoint: 2 }, { roundId: 4, crashPoint: 2.5 }], lastRoundId: 5 });
+  assert.deepEqual(e.history, [{ roundId: 4, crashPoint: 2.5 }]);
+});
+
+// ── Server-side auto cash-out (the player's stop survives a sleeping phone) ──
+import { normalizeAutoCashout } from '../src/roundEngine.js';
+
+function runningAt(e, crash, mult) {
+  e.phase = 'running';
+  e.clientSeed = 'c';
+  e.crashPoint = crash;
+  e.startTime = Date.now() - timeToReach(mult);
+}
+
+test('auto cash-out settles at EXACTLY the target, on the server tick', async () => {
+  const { w, e } = bettingEngine(1000);
+  await e.placeBet('u1', 100, { autoCashout: 2 });
+  const seen = [];
+  e.on('cashout', (d) => seen.push(d));
+  runningAt(e, 5, 2.37); // the tick overshoots the target
+  e._onTick();
+  clearInterval(e._tick);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].multiplier, 2, 'paid at the target, not at the overshoot');
+  assert.equal(seen[0].auto, true);
+  assert.equal(w.get('u1'), 900 + 200);
+});
+
+test('auto target above the crash point loses (no cash-out)', async () => {
+  const { w, e } = bettingEngine(1000);
+  await e.placeBet('u1', 100, { autoCashout: 2 });
+  runningAt(e, 1.5, 1.6); // tower fell at 1.5
+  e._onTick();
+  clearTimeout(e._timer);
+  assert.equal(e.bets.get('u1').cashedOut, false);
+  assert.equal(w.get('u1'), 900);
+});
+
+test('a target reached between the last tick and the crash is still paid', async () => {
+  const { w, e } = bettingEngine(1000);
+  await e.placeBet('u1', 100, { autoCashout: 2.5 });
+  runningAt(e, 3, 3.4); // this tick lands past the crash; 2.5 was passed before 3
+  e._onTick();
+  clearTimeout(e._timer);
+  assert.equal(e.bets.get('u1').cashedOut, true);
+  assert.equal(w.get('u1'), 900 + 250);
+  assert.equal(e.phase, 'crashed');
+});
+
+test('target equal to the crash point loses — strictly below, like a manual cash-out', async () => {
+  const { w, e } = bettingEngine(1000);
+  await e.placeBet('u1', 100, { autoCashout: 2 });
+  runningAt(e, 2, 2.1);
+  e._onTick();
+  clearTimeout(e._timer);
+  assert.equal(w.get('u1'), 900);
+});
+
+test('manual cash-out first, then the auto target: paid once, never twice', async () => {
+  const { w, e } = bettingEngine(1000);
+  await e.placeBet('u1', 100, { autoCashout: 3 });
+  runningAt(e, 10, 1.5);
+  e.cashOut('u1');
+  const after = w.get('u1');
+  runningAt(e, 10, 3.5);
+  e._onTick();
+  clearInterval(e._tick);
+  assert.equal(w.get('u1'), after, 'no second settlement');
+});
+
+test('normalizeAutoCashout keeps sane targets and drops junk', () => {
+  assert.equal(normalizeAutoCashout(2), 2);
+  assert.equal(normalizeAutoCashout('1.555'), 1.55);
+  assert.equal(normalizeAutoCashout(1), null);
+  assert.equal(normalizeAutoCashout(-3), null);
+  assert.equal(normalizeAutoCashout('abc'), null);
+  assert.equal(normalizeAutoCashout(Infinity), null);
+  assert.equal(normalizeAutoCashout(null), null);
+  assert.equal(normalizeAutoCashout(50000, 10000), 10000, 'capped at the disclosed per-win ceiling');
+});

@@ -50,4 +50,6 @@
   color: var(--pp-text-dim);
   text-align: center;
 }
+@media (hover: hover) {
 .more:hover { color: var(--pp-gold); }
+}

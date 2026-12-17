@@ -314,21 +314,27 @@ body::after {
   background: var(--pp-gold-grad);
   box-shadow: 0 10px 26px rgba(255, 122, 24, 0.32), var(--pp-inset-top);
 }
+@media (hover: hover) {
 .pp-btn--gold:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(255, 122, 24, 0.42), var(--pp-inset-top); }
+}
 
 .pp-btn--mint {
   color: var(--pp-void);
   background: var(--pp-win-grad);
   box-shadow: 0 10px 26px rgba(37, 244, 192, 0.34), var(--pp-inset-top);
 }
+@media (hover: hover) {
 .pp-btn--mint:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(37, 244, 192, 0.46), var(--pp-inset-top); }
+}
 
 .pp-btn--ghost {
   color: var(--pp-text);
   background: transparent;
   border-color: var(--pp-hair);
 }
+@media (hover: hover) {
 .pp-btn--ghost:hover:not(:disabled) { border-color: rgba(236, 231, 221, 0.28); background: rgba(255, 255, 255, 0.02); }
+}
 
 .pp-btn--danger {
   color: var(--pp-void);
@@ -354,10 +360,12 @@ body::after {
   border-color: var(--pp-hair);
   background: rgba(255, 176, 32, 0.018);
 }
+@media (hover: hover) {
 .pp-card--hover:hover {
   border-color: rgba(236, 231, 221, 0.2);
   background: rgba(255, 255, 255, 0.02);
   transform: translateY(-2px);
+}
 }
 
 /* --- Field / Input / Select -------------------------------------------- */
@@ -434,7 +442,9 @@ body::after {
   cursor: pointer;
   transition: color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .pp-tab:hover { color: var(--pp-text-muted); }
+}
 .pp-tab[aria-selected='true'],
 .pp-tab.is-active {
   color: var(--pp-gold);
@@ -473,7 +483,7 @@ body::after {
 }
 .pp-stat__label {
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -533,7 +543,9 @@ body::after {
   color: var(--pp-text-muted);
   cursor: pointer;
 }
+@media (hover: hover) {
 .pp-modal__close:hover { color: var(--pp-gold); border-color: var(--pp-gold); }
+}
 @keyframes pp-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pp-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (min-width: 620px) {
@@ -637,7 +649,9 @@ body::after {
   color: var(--pp-text-muted);
   transition: color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .pp-nav__link:hover { color: var(--pp-text); }
+}
 .pp-nav__link.is-active { color: var(--pp-gold); background: rgba(255, 176, 32, 0.08); }
 .pp-header__balance {
   display: inline-flex;
@@ -651,7 +665,7 @@ body::after {
   font-size: 15px;
   color: var(--pp-gold);
 }
-.pp-header__balance small { font-size: 9px; letter-spacing: 0.16em; color: var(--pp-text-dim); }
+.pp-header__balance small { font-size: 11px; letter-spacing: 0.16em; color: var(--pp-text-dim); }
 
 /* SIGNED-IN HEADER ON A PHONE.
    `.pp-header__inner` is one flex row: brand mark + wordmark + balance +
@@ -729,7 +743,9 @@ body::after {
 .pp-footer__mark { height: 26px; width: auto; opacity: 0.9; }
 .pp-footer__links { display: flex; flex-wrap: wrap; gap: var(--pp-s3) var(--pp-s5); }
 .pp-footer__links a { color: var(--pp-text-muted); font-size: 14px; }
+@media (hover: hover) {
 .pp-footer__links a:hover { color: var(--pp-gold); }
+}
 .pp-footer__legal {
   display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
   padding-top: var(--pp-s4);
@@ -759,9 +775,9 @@ body::after {
 
   /* the wordmark is the home link on every page; the box was only as tall as
      the 30px mark inside it */
-  .pp-brand { min-height: 44px; }
+  .pp-brand { min-height: 44px; min-width: 44px; justify-content: center; }
   .pp-footer__mark { height: 30px; }
-  .pp-footer__top > .pp-brand { min-height: 44px; }
+  .pp-footer__top > .pp-brand { min-height: 44px; min-width: 44px; }
 
   /* the ONLY nav affordance on a phone. It must never be squeezed by the
      header's flex gap (at 360 it was rendering 32px wide). */
@@ -781,7 +797,7 @@ body::after {
   /* Footer nav: 14px links in a 21px box. Pad them into real targets
      without changing the visual rhythm (the gap absorbs the padding). */
   .pp-footer__links { gap: 0 var(--pp-s5); }
-  .pp-footer__links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .pp-footer__links a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 
   /* toast dismiss was an 18px glyph; 40px still missed the 44px touch floor —
      and this button is how a player clears a "mise placée" / error toast that
@@ -791,7 +807,7 @@ body::after {
 
   /* 9px mono keys ("EN LIGNE", "CE TOUR", "MISÉ") are the labels that tell a
      player what the number above them means. 9px reads as texture on a phone. */
-  .pp-stat__label { font-size: 10.5px; letter-spacing: 0.14em; }
+  .pp-stat__label { font-size: 11px; letter-spacing: 0.14em; }
 }
 
 /* ==================================================================== */
@@ -924,8 +940,10 @@ body::after {
   box-shadow: 0 10px 30px rgba(255, 122, 24, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
+@media (hover: hover) {
 .cta:hover {
   transform: translateY(-2px);
+}
 }
 .footnote {
   position: absolute;
@@ -1045,7 +1063,7 @@ body::after {
 }
 .g-balance small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   color: var(--pp-text-dim);
 }
@@ -1146,9 +1164,11 @@ body::after {
   cursor: pointer;
   transition: all 0.12s;
 }
+@media (hover: hover) {
 .g-quicks button:hover:not(:disabled) {
   border-color: var(--pp-gold);
   color: var(--pp-gold);
+}
 }
 .g-quicks button.on {
   border-color: var(--pp-gold);
@@ -1187,7 +1207,7 @@ body::after {
 }
 .g-mybet span {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   color: var(--pp-text-dim);
 }
@@ -1228,8 +1248,10 @@ body::after {
   background: linear-gradient(180deg, var(--pp-gold-hot), var(--pp-gold-deep));
   box-shadow: 0 10px 26px rgba(255, 122, 24, 0.35);
 }
+@media (hover: hover) {
 .g-action.bet:hover:not(:disabled) {
   transform: translateY(-2px);
+}
 }
 .g-action.cash {
   color: var(--pp-void);
@@ -1280,8 +1302,10 @@ body::after {
   font-size: 13px;
   color: var(--pp-text-muted);
 }
+@media (hover: hover) {
 .g-recharge:hover {
   color: var(--pp-gold);
+}
 }
 
 /* center stage */
@@ -1448,7 +1472,7 @@ body::after {
 .g-stats small {
   display: block;
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   color: var(--pp-text-dim);
 }
@@ -1466,7 +1490,7 @@ body::after {
   flex: 1;
   padding: 8px 0;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   border: 1px solid var(--pp-line);
   border-radius: 8px;

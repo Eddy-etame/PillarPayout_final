@@ -995,7 +995,7 @@ export default function Home() {
                 <>
                   <span className={styles.proofStat}>
                     <b className={styles.stripGold}>{online}</b>
-                    <small>joueurs en ligne</small>
+                    <small>{g.connectedPlayers > 1 ? 'joueurs' : 'joueur'} en ligne</small>
                   </span>
                   <span className={styles.proofStat}>
                     <b>{round}</b>
@@ -1179,7 +1179,7 @@ export default function Home() {
                       {live && realHistory ? (
                         <span>
                           <b>{formatNumber(realHistory.length)}</b>
-                          <small>tours observés à l’instant</small>
+                          <small>{realHistory.length > 1 ? 'tours observés' : 'tour observé'} à l’instant</small>
                         </span>
                       ) : (
                         <span>
@@ -1190,7 +1190,7 @@ export default function Home() {
                       {live ? (
                         <span>
                           <b>{formatNumber(g.connectedPlayers)}</b>
-                          <small>joueurs en ligne</small>
+                          <small>{g.connectedPlayers > 1 ? 'joueurs' : 'joueur'} en ligne</small>
                         </span>
                       ) : (
                         <span>

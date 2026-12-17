@@ -64,7 +64,7 @@
 }
 .fieldIndex {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--pp-gold);
   opacity: 0.7;
@@ -204,9 +204,11 @@
   cursor: pointer;
   transition: color var(--pp-fast) ease, border-color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .interval:hover {
   color: var(--pp-text);
   border-color: rgba(236, 231, 221, 0.24);
+}
 }
 .intervalOn {
   color: var(--pp-gold);
@@ -297,9 +299,11 @@
   cursor: pointer;
   transition: color var(--pp-fast) ease, border-color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .period:hover {
   color: var(--pp-text);
   border-color: rgba(236, 231, 221, 0.24);
+}
 }
 .periodOn {
   color: var(--pp-text);
@@ -326,9 +330,11 @@
   transition: background var(--pp-fast) ease, border-color var(--pp-fast) ease, transform var(--pp-fast) ease,
     opacity var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .pauseBtn:hover:not(:disabled) {
   background: rgba(255, 59, 48, 0.09);
   border-color: rgba(255, 59, 48, 0.6);
+}
 }
 .pauseBtn:active:not(:disabled) {
   transform: translateY(1px);
@@ -373,8 +379,10 @@
   transition: border-color var(--pp-fast) ease;
   white-space: nowrap;
 }
+@media (hover: hover) {
 .inlineLink:hover {
   border-color: var(--pp-gold);
+}
 }
 
 /* ------------------------------------------------------- ACTIVE EXCLUSION */

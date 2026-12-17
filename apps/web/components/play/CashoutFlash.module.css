@@ -144,7 +144,9 @@
   box-shadow: 0 10px 30px rgba(8, 9, 13, 0.55), 0 0 26px rgba(255, 176, 32, 0.34);
   transition: transform var(--pp-fast, 0.16s) ease, box-shadow var(--pp-fast, 0.16s) ease;
 }
+@media (hover: hover) {
 .shareBtn:hover { transform: translateY(-1px); box-shadow: 0 12px 34px rgba(8, 9, 13, 0.6), 0 0 34px rgba(255, 176, 32, 0.46); }
+}
 .shareBtn:active { transform: translateY(0) scale(0.98); }
 .shareBtn:focus-visible { outline: 2px solid var(--pp-text, #ece7dd); outline-offset: 3px; }
 .shareIcon { display: inline-flex; }
@@ -167,7 +169,9 @@
   cursor: pointer;
   transition: color var(--pp-fast, 0.16s) ease;
 }
+@media (hover: hover) {
 .dismissBtn:hover { color: var(--pp-text, #ece7dd); border-color: rgba(236, 231, 221, 0.3); }
+}
 .dismissBtn:focus-visible { outline: 2px solid var(--pp-gold, #ffb020); outline-offset: 2px; }
 
 @keyframes rise {

@@ -6,7 +6,7 @@
 
    Built entirely on the AURUM foundation: .pp-* classes + @/components/ui.
    Money never moves here — this screen only establishes the Supabase session. */
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase/client';
@@ -14,6 +14,7 @@ import { ageFromDob, isAdultDob } from '@/lib/validation';
 import { reportSignal, applyReferral } from '@/lib/fingerprint';
 import { sendAttribution } from '@/lib/attribution';
 import { useAuth } from '@/hooks/useAuth';
+import { useAuthMethods } from '@/hooks/useAuthMethods';
 import { Tabs, Input, Button, Badge, useToast } from '@/components/ui';
 import { Reveal } from '@/components/motion/Reveal';
 import styles from './page.module.css';
@@ -61,7 +62,17 @@ function AuthPage() {
   const toast = useToast();
   const { user, loading: authLoading } = useAuth();
 
-  const [method, setMethod] = useState('phone'); // 'phone' | 'email'
+  // E-mail first while SMS is not wired; phone takes over the moment Supabase
+  // reports the SMS provider on (see hooks/useAuthMethods). A visitor who picked
+  // a tab themself keeps it.
+  const methods = useAuthMethods();
+  const [method, setMethod] = useState('email'); // 'phone' | 'email'
+  const pickedMethod = useRef(false);
+  useEffect(() => {
+    if (pickedMethod.current) return;
+    if (methods.phone === true) setMethod('phone');
+    if (methods.phone === false) setMethod('email');
+  }, [methods.phone]);
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
 
   // shared
@@ -355,6 +366,7 @@ function AuthPage() {
 
   // ---- switches ------------------------------------------------------------
   const switchMethod = (m) => {
+    pickedMethod.current = true;
     setMethod(m);
     resetPhoneStep();
     resetFeedback();
@@ -422,16 +434,20 @@ function AuthPage() {
             )}
           </div>
 
-          <Tabs
-            full
-            ariaLabel="Méthode de connexion"
-            value={method}
-            onChange={switchMethod}
-            items={[
-              { value: 'phone', label: 'Téléphone' },
-              { value: 'email', label: 'E-mail' },
-            ]}
-          />
+          {/* Two doors only when both open. While SMS is off, a Phone tab is a
+              door painted on a wall — it is not offered at all. */}
+          {methods.phone !== false && (
+            <Tabs
+              full
+              ariaLabel="Méthode de connexion"
+              value={method}
+              onChange={switchMethod}
+              items={[
+                { value: 'phone', label: 'Téléphone' },
+                { value: 'email', label: 'E-mail' },
+              ]}
+            />
+          )}
 
           {error && (
             <div className={`${styles.alert} ${styles.alertError}`} role="alert">

@@ -89,3 +89,23 @@ test('isOriginAllowed always admits the page served by this host', () => {
     config.corsAllowlist = saved;
   }
 });
+
+// ── Boot-time history restore: reads the persisted record, never blocks ──────
+import { loadRoundHistory } from '../src/attach.js';
+const fakeAdmin = (result) => ({ from: () => ({ select: () => ({ order: () => ({ limit: () => result }) }) }) });
+
+test('loadRoundHistory maps the newest persisted rounds', async () => {
+  const rec = await loadRoundHistory(fakeAdmin(Promise.resolve({ data: [{ id: 12, crash_point: '1.50' }, { id: 11, crash_point: 7.08 }], error: null })));
+  assert.deepEqual(rec, { history: [{ roundId: 12, crashPoint: 1.5 }, { roundId: 11, crashPoint: 7.08 }], lastRoundId: 12 });
+});
+
+test('loadRoundHistory gives up on a hung database instead of holding the room', async () => {
+  const t0 = Date.now();
+  await assert.rejects(loadRoundHistory(fakeAdmin(new Promise(() => {})), { timeoutMs: 120 }), /timeout/);
+  assert.ok(Date.now() - t0 < 1500);
+});
+
+test('loadRoundHistory returns null on an empty table and throws on a DB error', async () => {
+  assert.equal(await loadRoundHistory(fakeAdmin(Promise.resolve({ data: [], error: null }))), null);
+  await assert.rejects(loadRoundHistory(fakeAdmin(Promise.resolve({ data: null, error: { message: 'boom' } }))), /boom/);
+});

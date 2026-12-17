@@ -120,7 +120,9 @@
   border-radius: var(--pp-r-sm);
   transition: opacity var(--pp-fast) var(--pp-ease);
 }
+@media (hover: hover) {
 .kycLink:hover { opacity: 0.82; }
+}
 .kycLink:focus-visible {
   outline: 2px solid var(--pp-gold);
   outline-offset: 3px;
@@ -223,7 +225,7 @@
 }
 .figureLabel {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -257,7 +259,7 @@
 }
 .fieldLabel {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -277,9 +279,11 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .codeBox:hover {
   border-color: rgba(255, 176, 32, 0.42);
   background: rgba(255, 176, 32, 0.05);
+}
 }
 .codeVal {
   font-family: var(--pp-font-mono);
@@ -294,12 +298,14 @@
 }
 .copyHint {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   color: var(--pp-text-dim);
   flex: 0 0 auto;
 }
+@media (hover: hover) {
 .codeBox:hover .copyHint { color: var(--pp-gold); }
+}
 .refActions {
   display: flex;
   gap: var(--pp-s2);
@@ -327,7 +333,9 @@
   align-self: flex-start;
   transition: border-color var(--pp-fast) var(--pp-ease);
 }
+@media (hover: hover) {
 .refMore:hover { border-bottom-color: var(--pp-gold); }
+}
 
 /* right column — two big referral figures + hairline list */
 .refRight {

@@ -89,7 +89,7 @@
 }
 .docKind {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--pp-gold);
@@ -122,8 +122,8 @@
 }
 .stampSub {
   font-family: var(--pp-font-mono);
-  font-size: 7.5px;
-  letter-spacing: 0.16em;
+  font-size: 11px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.85;
 }
@@ -136,7 +136,7 @@
 }
 .heroLabel {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -206,7 +206,7 @@
 }
 .rowKey {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -264,7 +264,7 @@
 .footCheck {
   display: block;
   font-family: var(--pp-font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -333,8 +333,10 @@
   color: var(--pp-text-muted);
   transition: color var(--pp-fast) var(--pp-ease);
 }
+@media (hover: hover) {
 .actionsLinks a:hover {
   color: var(--pp-gold);
+}
 }
 .backLink {
   font-family: var(--pp-font-mono);
@@ -345,8 +347,10 @@
   text-align: center;
   transition: color var(--pp-fast) var(--pp-ease);
 }
+@media (hover: hover) {
 .backLink:hover {
   color: var(--pp-gold);
+}
 }
 
 /* ============================== ÉTATS ============================== */
@@ -396,7 +400,7 @@
 }
 .eyebrow {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: var(--pp-gold);
@@ -430,7 +434,7 @@
 }
 .fieldLabel {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pp-text-dim);

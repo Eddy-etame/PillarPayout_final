@@ -116,7 +116,9 @@
   padding: 4px 0;
 }
 .link:disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) {
 .link:hover:not(:disabled) { color: var(--pp-gold-hot); }
+}
 
 .foot {
   display: flex;
@@ -133,7 +135,9 @@
   border-bottom: 1px solid var(--pp-hair);
   padding-bottom: 1px;
 }
+@media (hover: hover) {
 .moreLink:hover { color: var(--pp-text); }
+}
 .ghostLink {
   background: none;
   border: 0;
@@ -142,7 +146,9 @@
   cursor: pointer;
   padding: 4px 0;
 }
+@media (hover: hover) {
 .ghostLink:hover { color: var(--pp-text-muted); }
+}
 
 .legal {
   margin: 0;
@@ -188,7 +194,9 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .shareBtn:hover { border-color: rgba(255, 176, 32, 0.5); color: var(--pp-gold); }
+}
 .shareBtn:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
 
 @media (max-width: 420px) {

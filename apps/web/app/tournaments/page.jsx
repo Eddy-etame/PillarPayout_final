@@ -345,9 +345,13 @@ export default function TournamentsPage() {
             </button>
           ))}
         </div>
-        <Badge tone="mint" dot>
-          {formatNumber(visibleTournaments.length)} ouverts
-        </Badge>
+        {/* Shown only when there is something to count: with none open, the
+            list below already says so once — a "0 ouverts" pill said it again. */}
+        {visibleTournaments.length > 0 && (
+          <Badge tone="mint" dot>
+            {formatNumber(visibleTournaments.length)} {visibleTournaments.length > 1 ? 'ouverts' : 'ouvert'}
+          </Badge>
+        )}
       </div>
 
       {loading ? (
@@ -590,13 +594,10 @@ export default function TournamentsPage() {
             <span className={styles.statKey}>Ouverts maintenant</span>
           </div>
         </Reveal>
-      ) : stats ? (
-        <Reveal as="p" variant="up" className={styles.statsNote}>
-          Aucun tournoi n’a encore été disputé. Le score, le classement et la cagnotte sont calculés
-          et affichés en direct dès le premier — et restent vérifiables tour par tour, comme le reste
-          du jeu.
-        </Reveal>
       ) : null}
+      {/* Before the first tournament, the "Saison 01" panel above is the one
+          place that says so. A second paragraph repeating "aucun tournoi n'a
+          encore été disputé" made the page announce its emptiness four times. */}
 
       <Reveal as="div" delay={80}>
         <Tabs items={TABS} value={tab} onChange={setTab} full ariaLabel="Sections des tournois" />

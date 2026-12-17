@@ -138,7 +138,7 @@
   align-items: center;
   gap: 7px;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   color: var(--pp-text-muted);
 }
@@ -162,7 +162,7 @@
 }
 .stripItem small {
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   color: var(--pp-text-dim);
   text-transform: uppercase;
@@ -308,11 +308,13 @@
   z-index: 2;
   color: var(--pp-text-dim);
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.24em;
 }
 .scrollCue svg { animation: pp-bob 1.9s ease-in-out infinite; }
+@media (hover: hover) {
 .scrollCue:hover { color: var(--pp-gold); }
+}
 
 /* ============================== BANDS =================================== */
 .band {
@@ -677,7 +679,7 @@
 }
 .factLabel {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -1170,7 +1172,7 @@
   color: var(--pp-text-muted);
 }
 .ladderStep small {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.2em;
 }
 .ladderStep:first-child b {
@@ -1230,7 +1232,7 @@
 }
 .ladderRead small {
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   color: var(--pp-text-dim);
 }
@@ -1251,8 +1253,10 @@
      fill mode must not be `both` or that inline value is dead on arrival */
   animation: pp-rise 1s var(--pp-ease) 0.5s backwards;
 }
+@media (hover: hover) {
 .climbCue:hover {
   color: var(--pp-gold);
+}
 }
 .climbRail {
   position: relative;
@@ -1299,7 +1303,7 @@
 }
 .climbText small {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.2em;
   color: var(--pp-text-muted);
 }
@@ -1332,7 +1336,7 @@
   .baseLive .stripItem b { font-size: 14px; }
   /* "TOUR / EN LIGNE / DERNIER" were 9px — the live-proof row is the first
      evidence the room is real, so its keys have to be readable, not textural */
-  .baseLive .stripItem small { font-size: 10.5px; letter-spacing: 0.14em; }
+  .baseLive .stripItem small { font-size: 11px; letter-spacing: 0.14em; }
   .ladder {
     --lh: clamp(142px, 24vh, 210px);
     bottom: clamp(74px, 11.5vh, 112px);
@@ -1421,7 +1425,7 @@
 }
 .proofStat small {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -1491,7 +1495,7 @@
 }
 .verifierFacts small {
   font-family: var(--pp-font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -1600,8 +1604,10 @@
   text-decoration: none;
   transition: color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .summitLink:hover {
   color: var(--pp-gold);
+}
 }
 
 /* grounded footer — opaque, so the flight visibly ends and lands */
@@ -1745,7 +1751,7 @@
   align-items: baseline;
   gap: 10px;
   font-family: var(--pp-font-mono);
-  font-size: clamp(10px, 1.2vw, 12px);
+  font-size: clamp(11px, 1.2vw, 12px);
   letter-spacing: 0.18em;
   color: var(--pp-text-dim);
 }
@@ -1838,7 +1844,7 @@
 }
 .chapStat small {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -2007,7 +2013,7 @@
 }
 .hBoardGrid small {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -2285,7 +2291,7 @@
     font-size: 15px;
   }
   .baseLive .stripItem small {
-    font-size: 9.5px;
+    font-size: 11px;
     letter-spacing: 0.12em;
   }
   /* the tape is texture, not information — it steps back so it stops fighting

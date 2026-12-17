@@ -117,7 +117,9 @@
   cursor: pointer;
   transition: color var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .catBtn:hover { color: var(--pp-text-muted); }
+}
 
 /* Touch: these category tabs were 28px tall — the worst tap targets in the
    product, on a page a confused player reaches for FIRST, on a market that is
@@ -188,8 +190,12 @@
 }
 .item[open] .chev { transform: rotate(180deg); color: var(--pp-gold); }
 .item[open] .qIndex { color: var(--pp-gold); }
+@media (hover: hover) {
 .q:hover .chev { color: var(--pp-gold-hot); }
+}
+@media (hover: hover) {
 .q:hover .qIndex { color: var(--pp-text-muted); }
+}
 .q:focus-visible {
   outline: 2px solid var(--pp-gold);
   outline-offset: 3px;

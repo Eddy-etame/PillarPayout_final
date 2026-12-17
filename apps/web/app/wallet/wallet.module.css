@@ -216,10 +216,12 @@
   transition: color var(--pp-fast) ease;
   white-space: nowrap;
 }
+@media (hover: hover) {
 .maxBtn:hover {
   color: var(--pp-gold-hot);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
 }
 
 /* ---- Quick amounts ---- */
@@ -239,9 +241,11 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, color var(--pp-fast) ease, background var(--pp-fast) ease;
 }
+@media (hover: hover) {
 .chip:hover {
   border-color: rgba(236, 231, 221, 0.26);
   color: var(--pp-text);
+}
 }
 .chipActive {
   border-color: var(--pp-gold);
@@ -268,9 +272,11 @@
   cursor: pointer;
   transition: border-color var(--pp-fast) ease, background var(--pp-fast) ease, transform var(--pp-fast) var(--pp-ease);
 }
+@media (hover: hover) {
 .provider:hover {
   border-color: rgba(236, 231, 221, 0.22);
   transform: translateY(-1px);
+}
 }
 .providerActive {
   border-color: rgba(255, 176, 32, 0.55);
@@ -525,7 +531,7 @@
 .gateRailsLabel {
   display: block;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -564,7 +570,7 @@
 }
 .gateFacts dt {
   font-family: var(--pp-font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -698,9 +704,11 @@
   white-space: nowrap;
   transition: background var(--pp-fast) var(--pp-ease), color var(--pp-fast) var(--pp-ease);
 }
+@media (hover: hover) {
 .receiptBtn:hover:not(:disabled) {
   background: var(--pp-gold);
   color: var(--pp-void);
+}
 }
 .receiptBtn:disabled {
   opacity: 0.55;

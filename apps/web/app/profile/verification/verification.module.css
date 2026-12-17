@@ -42,12 +42,14 @@
   color: var(--pp-text-dim);
   text-decoration: none;
   padding: 6px 0;
-  min-height: 32px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   transition: color var(--pp-fast) var(--pp-ease);
 }
+@media (hover: hover) {
 .back:hover { color: var(--pp-text); }
+}
 
 .h1 {
   font-family: var(--pp-font-display);
@@ -130,7 +132,7 @@
 .statusKicker {
   display: block;
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--pp-text-dim);
@@ -239,4 +241,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+@media (hover: hover) {
 .legalNote a:hover { color: var(--pp-gold); }
+}

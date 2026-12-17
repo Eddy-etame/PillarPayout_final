@@ -108,7 +108,9 @@
   background: var(--pp-gold-grad);
   transition: height var(--pp-med) var(--pp-ease);
 }
+@media (hover: hover) {
 .indexItem:hover { color: var(--pp-text); }
+}
 .indexNum {
   font-family: var(--pp-font-mono);
   font-size: 11px;
@@ -281,7 +283,7 @@
 }
 .tileLabel {
   font-family: var(--pp-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--pp-text-dim);

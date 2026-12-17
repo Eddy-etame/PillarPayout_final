@@ -1,9 +1,12 @@
 'use client';
 // AURUM Modal — mobile-first bottom sheet that centers on larger screens.
 // Closes on overlay click, close button, and Escape. Locks body scroll while open.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFocusTrap } from './useFocusTrap';
 
 export default function Modal({ open, onClose, title, children, footer, closeLabel = 'Fermer' }) {
+  const dialogRef = useRef(null);
+  useFocusTrap(dialogRef, open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === 'Escape' && onClose?.();
@@ -21,6 +24,7 @@ export default function Modal({ open, onClose, title, children, footer, closeLab
   return (
     <div className="pp-modal-overlay" onClick={onClose} role="presentation">
       <div
+        ref={dialogRef}
         className="pp-modal"
         role="dialog"
         aria-modal="true"
